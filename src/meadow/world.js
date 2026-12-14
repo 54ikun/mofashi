@@ -288,7 +288,7 @@ export async function createWorld({ air, scene, say, turn, grade = null }) {
   }
 
   // ============================================================================================== the maps of the ground
-  say('Waking the meadow');
+  say('正在唤醒草甸');
   await turn();
   {
     const N = DN, h = heightData = new Uint16Array(N * N * 4), kind = kindMap = new Uint8Array(N * N * 4);
@@ -316,7 +316,7 @@ export async function createWorld({ air, scene, say, turn, grade = null }) {
   U.tState.value = stateTex;
 
   // ============================================================================================================ the sky
-  say('Painting the sky');
+  say('正在描绘天空');
   await turn();
   const sky = new THREE.Mesh(new THREE.SphereGeometry(3000, 48, 24), new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, depthTest: false,
@@ -505,7 +505,7 @@ export async function createWorld({ air, scene, say, turn, grade = null }) {
   group.add(sky);
 
   // ========================================================================================================= the ground
-  say('Rolling out the grass');
+  say('正在铺开草地');
   await turn();
   // (the land near by has a point for each cell of the picture of its height, and is set where the picture says as it
   // is drawn: so what is dug out of it, or heaped on it, is seen at once and costs nothing more)
@@ -703,7 +703,7 @@ export async function createWorld({ air, scene, say, turn, grade = null }) {
   }
 
   // ============================================================================================================= trees
-  say('Growing the trees');
+  say('正在栽种树木');
   await turn();
   const GREEN = { ramp: ['#0f4a3a', '#1f7a3c', '#4fa83a', '#9fd040', '#e2e85a'].map(C), gold: C('#f4d84a') };
   const WARM = { ramp: ['#1f5236', '#3c8a3a', '#84b838', '#cfd844', '#f6ec6a'].map(C), gold: C('#ffd24a') };
@@ -825,7 +825,7 @@ export async function createWorld({ air, scene, say, turn, grade = null }) {
   for (const [x, z, r] of ARENA ? [[12.5, -9, 1.1], [16.5, -4, 0.9], [-9, 3.5, 1.0], [-14.5, -1, 0.8], [5.5, 19, 1.0], [-23, -7, 0.9], [21.5, 13.5, 1.0], [-25, 16, 1.1], [26, -11, 0.9], [-7.5, 23, 0.8], [2, -12, 0.7]] : [[-12.5, 12, 1.1], [15, 18.5, 0.9], [-20, 1, 1.0], [25.5, -10, 1.1], [-17, -22, 0.9], [9, 9.5, 0.8], [-7, -6, 0.9], [12, -20, 1.0], [-27, 13, 1.1], [33, 20, 1.0], [-3, -40, 0.9], [22, -33, 1.0], [26, 14, 0.8]]) bush(x, z, r, R() < 0.4 ? WARM : GREEN);
 
   // ===================================================================================================== rocks and stones
-  say('Setting the stones');
+  say('正在布置岩石');
   await turn();
   const ROCK = ['#b4aea4', '#a8a298', '#c0b8aa', '#9c988f'];
   /** A boulder: a lump with flats on it. */
@@ -911,7 +911,7 @@ export async function createWorld({ air, scene, say, turn, grade = null }) {
   }
 
   // =========================================================================================================== far off
-  say('Laying in the hills');
+  say('正在塑造山丘');
   await turn();
   {
     // woods on the hills beyond: trees and pines, hundreds of them, small with distance

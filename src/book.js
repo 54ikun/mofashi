@@ -31,6 +31,7 @@ import { SIGIL } from './sigil.js';
 import { medallion } from './hud.js';
 import { rng } from './noise.js';
 import { NOTES, FEET } from './notes.js';
+import './mobile-book.css';
 
 const NS = 'http://www.w3.org/2000/svg';
 /** The book is 157 of its own measure across (--u in the page's styles: a hundredth of the window's height, where the window is wide enough for that). Its pages, in that measure. */
@@ -57,12 +58,19 @@ void main() { float a = min(1.0, min(sigil(vC, uSides, uTurn, uWritten, uPx), 1.
 
 const el = (tag, cls, to, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; to?.appendChild(e); return e; };
 const put = (e, x, y, { w, rot = 0 } = {}) => { e.style.left = `calc(var(--u) * ${x.toFixed(2)})`; e.style.top = `calc(var(--u) * ${y.toFixed(2)})`; if (w) e.style.width = `calc(var(--u) * ${w})`; if (rot) e.style.transform = `rotate(${rot.toFixed(1)}deg)`; return e; };
-const WORDS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen'], TENS = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'];
 /** A number as he would write it (he does not write figures for a count). */
-const words = (n) => (n < 20 ? WORDS[n] : n < 100 ? TENS[Math.floor(n / 10)] + (n % 10 ? `-${WORDS[n % 10]}` : '') : String(n));
+const words = new Intl.NumberFormat('zh-CN-u-nu-hanidec', { useGrouping: false });
+const countInWords = (n) => n < 10 ? words.format(n) : n < 100 ? `${n < 20 ? '' : words.format(Math.floor(n / 10))}十${n % 10 ? words.format(n % 10) : ''}` : String(n);
 const roman = (n) => [['x', 10], ['ix', 9], ['v', 5], ['iv', 4], ['i', 1]].reduce((out, [r, v]) => { while (n >= v) { out += r; n -= v; } return out; }, '');
-// (how it is cast, a step to a line: where there is a semicolon the steps part there, and otherwise at each comma)
-const steps = (cast) => (cast.includes(';') ? cast.split(/;\s*/) : cast.split(/,\s*/)).map((t) => `${t[0].toUpperCase()}${t.slice(1)}.`);
+// (a semicolon marks a new step; commas within a Chinese instruction stay in that step)
+const steps = (cast) => cast.split(/[；;]\s*/).filter(Boolean).map((t) => /[。！？]$/.test(t) ? t : `${t}。`);
+const spellName = (spell) => spell.displayName ?? spell.name;
+const TOUCH_CAST = {
+  cleave: '点一下「施法」，暂停时间；按住「施法」拖动画线，也可以用另一根手指在瞄准区画线；松开斩击，或点「取消」',
+  domain: '按住「施法」蓄力；点屏幕上的「慢速」或「快速」发动斩击',
+  constellation: '按住「施法」并在瞄准区画圆；松开发射',
+  nadir: '按住「施法」蓄力升空；看向落点；松开或再次点「施法」俯冲',
+};
 
 /**
  * His own letters: the world's runes (its atlas, eight by four), written again as his pen writes them. Each is
@@ -125,13 +133,17 @@ function penned(atlas, S = 2) {
  * to a page of his list, where that is not to be twenty; `runes`: the world's
  * rune atlas (a canvas); `art`: where the medallions are, and `pictures` the book's own; `heard(what)`: told of its
  * opening, of every move ('move'), choice ('choose') and going back ('back'); `tie(slot, i)`: asked to put spell
- * `i` on a key (`slot`, as the bar counts them), and to tell the book of it by `set`.
+ * `i` on a key (`slot`, as the bar counts them), and to tell the book of it by `set`. `onTouchSelect(i)`:
+ * a spell taken up using the touch interface, which works through native button events instead of `take()`.
  */
-export function createBook({ box: root, spells, bar: bar0, keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '-', '='], per: asked = PER, runes: atlas = null, art = 'ui/', pictures = 'book/', heard = () => {}, tie = () => {} }) {
+export function createBook({ box: root, spells, bar: bar0, keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '-', '='], per: asked = PER, runes: atlas = null, art = 'ui/', pictures = 'book/', heard = () => {}, tie = () => {}, onTouchSelect = () => {} }) {
   if (!root || !spells?.length) return null;
   let bar = [...(bar0 ?? spells.slice(0, 10).map((_, i) => i))];
   const per = asked >= 1 ? Math.floor(asked) : PER, n = spells.length, leaves = Math.ceil(n / per);
   root.innerHTML = '';
+  root.setAttribute('aria-label', '魔法书');
+  root.style.fontFamily = '"Songti SC", "Noto Serif CJK SC", SimSun, "Microsoft YaHei", serif';
+  root.style.setProperty('--hand', `"${HAND}", KaiTi, "Kaiti SC", STKaiti, "Noto Serif CJK SC", SimSun, serif`);
   // (the ribbons first: they come out from under the book's foot)
   const hangs = el('div', 'hangs', root), nb = el('div', 'nb', root), plate = el('div', 'plate', nb), L = el('div', 'pg l', nb), R = el('div', 'pg r', nb), magic = el('div', 'magic', nb);
   const shade = el('div', 'shade', root), wheelBox = el('div', 'wheel', root), wheelIn = el('div', 'turns', wheelBox);
@@ -155,13 +167,8 @@ export function createBook({ box: root, spells, bar: bar0, keys = ['1', '2', '3'
   const scrawl = (page, text, x, y, { size = 1.95, rot = 0, c = '', w = 0 } = {}) => {
     const e = put(el('div', `note ${c}${w ? ' wrap' : ''}`, page), x, y, { rot: rot + jit(1.4), w: w || undefined });
     e.style.fontSize = `calc(var(--u) * ${size})`;
-    // (His capitals are a flourish apiece, and a row of them cannot be read. So what he shouts is written large
-    // and underlined instead: any run of words in capitals with a long one in it. The short ones stand: NOT, NO.)
-    const said = text.split(' '), caps = said.map((word) => { const core = word.replace(/[^A-Za-z]/g, ''); return core.length > 1 && core === core.toUpperCase(); }), loud = said.map(() => false);
-    for (let i = 0; i < said.length; i++) { if (!caps[i]) continue; let j = i; while (j < said.length && caps[j]) j++; if (said.slice(i, j).some((word) => word.replace(/[^A-Za-z]/g, '').length > 3)) loud.fill(true, i, j); i = j; }
-    // (the pen is dipped, and writes paler until it is dipped again)
-    let ink = 1;
-    said.forEach((word, k) => { if (k) e.appendChild(document.createTextNode(' ')); const sp = el('span', loud[k] ? 'loud' : '', e, loud[k] ? word.toLowerCase() : word); sp.style.transform = `translateY(${jit(0.1).toFixed(2)}em) rotate(${jit(3.4).toFixed(1)}deg) scale(${(0.95 + rnd() * 0.12).toFixed(2)})`; sp.style.opacity = ink.toFixed(2); ink -= 0.05 + rnd() * 0.08; if (ink < 0.66 || rnd() < 0.2) ink = 1; });
+    // Keep Chinese notes in one text node so the browser can break lines at the right punctuation.
+    e.textContent = text;
     return e;
   };
   const lined = (svg, page, e, k = 1, c = INK) => { const b = where(e, page); for (let i = 0; i < k; i++) stroke(svg, line(b.x - 0.2 + i * 0.4, b.y + b.h + 0.05 + i * 0.55, b.x + b.w - 0.6 - i * 0.9, b.y + b.h + i * 0.55 + jit(0.25)), { c, w: 0.17 - i * 0.02 }); };
@@ -228,7 +235,7 @@ export function createBook({ box: root, spells, bar: bar0, keys = ['1', '2', '3'
   let shown = false, at = -1, from = -1, sticky = false, byKey = false, was = false, heldFor = 0, moved = false, leaf = 0, over = null;
   let px = 0, py = 0, written = 0, turned = 0, pace = 1, clock = 0, lastMove = -1, lastLeaf = -1, hiding = 0, device = 'keys';
   let Ls = null, ring = null, hand = -1;
-  const tips = { held: 'Let go to take it up', stay: 'Click to take it up', wheel: 'Flick to a key, and let go', ask: 'Click a key', key: 'Left and right for the key' };
+  const tips = { held: '松开选择法术', stay: '点击选择法术', wheel: '拨向目标键位，再松开', ask: '点击选择键位', key: '左右选择键位' };
   // (on a pad: the spell that is being given a key on the ribbons, whether it is being taken up by that, and the key the choice is on)
   let keying = null, slot = 0;
   const keyNote = el('div', 'keynote', root);
@@ -239,6 +246,131 @@ export function createBook({ box: root, spells, bar: bar0, keys = ['1', '2', '3'
   const entries = new Map(), targets = [];
   const keyOf = (i) => { const k = bar.indexOf(i); return k < 0 ? null : keys[k]; };
   const hung = [];
+  const touchMode = () => document.documentElement.classList.contains('touch-mode');
+
+  // The mobile book shares the spell and bar state, but uses scrollable pages and direct button events.
+  const mobile = el('section', 'touch-book', root);
+  mobile.setAttribute('role', 'dialog');
+  mobile.setAttribute('aria-modal', 'true');
+  mobile.setAttribute('aria-labelledby', 'touch-book-title');
+  const mobileHeader = el('header', 'touch-book-header', mobile);
+  const mobileTitle = el('h2', '', mobileHeader, '魔法书'); mobileTitle.id = 'touch-book-title';
+  const button = (to, label, cls, action) => {
+    const b = el('button', cls, to, label);
+    b.type = 'button';
+    b.addEventListener('click', (e) => { e.stopPropagation(); if (shown && touchMode()) action(); });
+    return b;
+  };
+  button(mobileHeader, '关闭', '', () => close(false));
+  const mobilePages = el('div', 'touch-book-pages', mobile);
+  const mobileIndex = el('section', 'touch-book-page touch-book-index', mobilePages);
+  const mobileIndexTitle = el('h3', '', mobileIndex, `法术卷宗 · ${spells.length}`);
+  const mobileSlotHint = el('p', 'touch-book-slot-hint', mobileIndex); mobileSlotHint.hidden = true;
+  const mobileGrid = el('div', 'touch-book-grid', mobileIndex);
+  const mobileStudy = el('article', 'touch-book-page touch-book-study', mobilePages);
+  mobileStudy.setAttribute('aria-label', '法术详情');
+  const mobileActions = el('footer', 'touch-book-actions', mobile);
+  const mobileBind = button(mobileActions, '绑定槽位', '', () => {
+    if (touchBinding) { cancelTouchBinding(); heard('back'); } else startTouchBinding(false);
+  });
+  const mobileUse = button(mobileActions, '选用法术', 'touch-book-primary', () => {
+    if (bar.includes(at)) finishTouch(); else startTouchBinding(true);
+  });
+  const mobileTiles = [];
+  let touchBinding = null, touchBookDisplayed = false;
+
+  function finishTouch() {
+    const selected = close(true);
+    if (selected >= 0) onTouchSelect(selected);
+  }
+  function startTouchBinding(taking) {
+    if (!spells[at] || !bar.length) return;
+    touchBinding = { i: at, taking, scroll: mobileIndex.scrollTop };
+    mobileIndexTitle.textContent = `选择「${spellName(spells[at])}」的槽位`;
+    const change = bar.includes(at) ? '交换' : '替换';
+    mobileSlotHint.textContent = `点按槽位，${change}其中的法术。`;
+    mobileSlotHint.hidden = false;
+    mobileGrid.replaceChildren();
+    bar.forEach((i, k) => {
+      const s = spells[i];
+      const tile = button(mobileGrid, undefined, 'touch-book-tile', () => {
+        const choice = touchBinding;
+        if (!choice) return;
+        if (bar[k] !== choice.i) tie(k, choice.i);
+        // set() refreshes the bar synchronously; restore the list for hosts without a set callback too.
+        if (touchBinding) cancelTouchBinding();
+        if (choice.taking) { at = choice.i; finishTouch(); }
+      });
+      tile.dataset.slot = k;
+      tile.append(medallion(s, i, art, null));
+      el('span', '', tile, spellName(s));
+      el('small', 'touch-book-badge', tile, keys[k]);
+      tile.setAttribute('aria-label', `${keys[k]} 号槽位：${spellName(s)}${i === at ? '（当前）' : `（${change}）`}`);
+      tile.classList.toggle('selected', i === at);
+    });
+    mobileIndex.scrollTop = 0;
+    mobileBind.textContent = '取消绑定'; mobileUse.hidden = true;
+    heard('move');
+  }
+  function cancelTouchBinding() {
+    if (!touchBinding) return;
+    const { scroll } = touchBinding;
+    touchBinding = null;
+    mobileGrid.replaceChildren(...mobileTiles.map(({ tile }) => tile));
+    mobileIndexTitle.textContent = `法术卷宗 · ${spells.length}`;
+    mobileSlotHint.hidden = true;
+    mobileIndex.scrollTop = scroll;
+    refreshTouch();
+  }
+  function refreshTouch() {
+    mobileTiles.forEach(({ tile, badge }, i) => {
+      const key = keyOf(i);
+      badge.textContent = key ?? ''; badge.hidden = key === null;
+      tile.setAttribute('aria-pressed', String(i === at));
+    });
+    if (!spells[at]) return;
+    mobileBind.textContent = bar.includes(at) ? '更换槽位' : '绑定槽位';
+    mobileUse.textContent = bar.includes(at) ? '选用法术' : '绑定并选用';
+    mobileUse.hidden = false;
+    const s = spells[at], N = NOTES[s.key];
+    mobileStudy.replaceChildren();
+    const head = el('header', 'touch-book-study-head', mobileStudy);
+    head.append(medallion(s, at, art, null));
+    const title = el('div', '', head);
+    el('h3', '', title, spellName(s));
+    el('small', '', title, keyOf(at) ? `当前槽位 ${keyOf(at)}` : '尚未绑定槽位');
+    if (s.key !== 'colossus' && s.key !== 'ward' && s.key !== 'earth') picture(mobileStudy, `study-${s.key}`, 'touch-book-drawing');
+    if (s.says) el('p', '', mobileStudy, s.says);
+    const cast = TOUCH_CAST[s.key] ?? (typeof s.cast === 'string' ? s.cast : s.cast?.keys);
+    if (cast) {
+      el('h4', '', mobileStudy, '施法步骤');
+      const how = el('ol', '', mobileStudy);
+      for (const step of steps(cast)) el('li', '', how, step);
+    }
+    if (N?.warn) el('p', 'touch-book-warning', mobileStudy, `${N.warn}${N.after ?? ''}`);
+    mobileStudy.scrollTop = 0;
+  }
+  function mountMobileTiles() {
+    if (mobileTiles.length) return;
+    spells.forEach((s, i) => {
+      const tile = button(mobileGrid, undefined, 'touch-book-tile', () => to(i));
+      tile.dataset.spell = s.key;
+      tile.append(medallion(s, i, art, null));
+      el('span', '', tile, spellName(s));
+      const badge = el('small', 'touch-book-badge', tile); badge.setAttribute('aria-hidden', 'true');
+      mobileTiles.push({ tile, badge });
+    });
+  }
+  function showTouchPages(i) {
+    touchBookDisplayed = true;
+    mountMobileTiles();
+    const index = spells[i] ? i : bar[0];
+    at = -1; to(index, false);
+    const tile = mobileTiles[index]?.tile;
+    if (tile) mobileIndex.scrollTop = Math.max(0, tile.offsetTop - mobileIndex.clientHeight / 2 + tile.offsetHeight / 2);
+  }
+  // Do not let touch-generated mouse events drive the desktop book's global handlers.
+  for (const event of ['mousedown', 'mouseup']) mobile.addEventListener(event, (e) => e.stopPropagation());
 
   /** Those carried, hanging under the book: each on a ribbon of its own colour, with its key. */
   function hang() {
@@ -250,14 +382,15 @@ export function createBook({ box: root, spells, bar: bar0, keys = ['1', '2', '3'
     rnd = rng(900 + leaf * 37);
     L.innerHTML = ''; entries.clear();
     Ls = inked(L, LEFT);
-    put(el('div', 'h', L, 'Spells'), 0, 0).style.fontSize = 'calc(var(--u) * 5.2)';
+    put(el('div', 'h', L, '法术卷宗'), 0, 0).style.fontSize = 'calc(var(--u) * 4.1)';
     stroke(Ls, line(0, 6.5, 17, 6.5 + jit(0.25))); stroke(Ls, line(0.6, 7.12, 15.8, 7.05 + jit(0.25)), { w: 0.14 });
-    const count = put(el('div', 'note', L, `${words(n)} of them, so far.`), 0, 2.6, { rot: -2 }), cw = where(count, L).w;
+    const count = put(el('div', 'note', L, `目前记了${countInWords(n)}种。`), 0, 2.6, { rot: -2 }), cw = where(count, L).w;
     put(count, (leaf === 0 ? 53.4 : 61) - cw, 2.6, { rot: -2 });
-    if (leaf === 0) { doodle(L, 'cat', 54.6, -2.2, 7.6, 5); const e = scrawl(L, 'the cat ate one.', 0, 5.9, { size: 1.75, rot: 2, c: 'red' }), w = where(e, L).w; e.style.left = `calc(var(--u) * ${(51.6 - w).toFixed(2)})`; arrow(Ls, 52.2, 6.6, 55.2, 4.9, { c: RED, bend: -0.2 }); }
+    if (leaf === 0) { doodle(L, 'cat', 54.6, -2.2, 7.6, 5); const e = scrawl(L, '猫吃掉了一个。', 0, 5.9, { size: 1.75, rot: 2, c: 'red' }), w = where(e, L).w; e.style.left = `calc(var(--u) * ${(51.6 - w).toFixed(2)})`; arrow(Ls, 52.2, 6.6, 55.2, 4.9, { c: RED, bend: -0.2 }); }
     for (let k = 0; k < per && leaf * per + k < n; k++) {
       const i = leaf * per + k, s = spells[i], x = (k % ACROSS) * 12.3 + jit(0.4), y = 12.2 + Math.floor(k / ACROSS) * 14.3 + jit(0.4), key = keyOf(i), e = put(el('div', 'ent', L), x, y, { rot: jit(2.4) });
-      const m = medallion(s, i, art, key); e.appendChild(m); el('div', 'nm', e, s.name);
+      e.dataset.spell = s.key;
+      const m = medallion(s, i, art, key); e.appendChild(m); el('div', 'nm', e, spellName(s));
       entries.set(i, { el: e, med: m, x, y });
       // (what he has put beside it in the list: a word, a mark)
       const by = NOTES[s.key]?.by;
@@ -274,7 +407,11 @@ export function createBook({ box: root, spells, bar: bar0, keys = ['1', '2', '3'
     scrawl(L, foot.small, 48.6, 69.8, { size: 1.35, rot: -1 });
     put(runed(L, [4, 2, 5, 3]), 0, 68.7);
     put(el('div', 'folio', L, roman(leaf + 1)), 29.6, 69.8).style.width = 'calc(var(--u) * 3)';
-    for (const by of [-1, 1]) if (leaf + by >= 0 && leaf + by < leaves) put(el('div', 'leafward', L, by < 0 ? '‹' : '›'), by < 0 ? 25.8 : 33.4, 68.3).dataset.by = by;
+    for (const by of [-1, 1]) if (leaf + by >= 0 && leaf + by < leaves) {
+      const turn = put(el('div', 'leafward', L, by < 0 ? '‹' : '›'), by < 0 ? 25.8 : 33.4, 68.3);
+      turn.dataset.by = by;
+      turn.setAttribute('aria-label', by < 0 ? '上一页' : '下一页');
+    }
     ringed();
   }
   /** The spell pointed at is ringed in ink in his list, twice round. */
@@ -293,15 +430,15 @@ export function createBook({ box: root, spells, bar: bar0, keys = ['1', '2', '3'
     rnd = rng(77 + i * 131);
     canvas.remove(); R.innerHTML = '';
     const svg = inked(R, RIGHT);
-    const title = put(el('div', 'h', R, s.name), 0, -0.6), wide = where(title, R).w;
+    const title = put(el('div', 'h', R, spellName(s)), 0, -0.6), wide = where(title, R).w;
     stroke(svg, through([[0, 6.7], [wide * 0.5, 7 + jit(0.2)], [wide + 0.6, 6.5], [wide + 2.2, 5.6], [wide + 1.2, 5.3], [wide + 0.8, 6.4]]), { w: 0.2 });
     // (the names he tried for it, struck out, and what he thought of each)
-    (N.tried ?? []).forEach(([name, verdict], k) => { const e = scrawl(R, name, Math.max(24.2, wide + 3.6) + k * 1.1, 0.2 + k * 3.05, { size: 2.1, rot: k % 2 ? 2 : -3 }); struck(svg, R, e); const b = where(e, R); scrawl(R, verdict, b.x + b.w + 0.9, b.y - 0.4 + jit(0.3), { size: verdict === verdict.toUpperCase() ? 2 : 1.8, rot: -1 + jit(3.5), c: 'red' }); });
+    (N.tried ?? []).forEach(([name, verdict], k) => { const e = scrawl(R, name, Math.max(24.2, wide + 3.6) + k * 1.1, 0.2 + k * 3.05, { size: 2.1, rot: k % 2 ? 2 : -3 }); struck(svg, R, e); const b = where(e, R); scrawl(R, verdict, b.x + b.w + 0.9, b.y - 0.4 + jit(0.3), { size: verdict.endsWith('！') ? 2 : 1.8, rot: -1 + jit(3.5), c: 'red' }); });
     let top = 9;
     const says = put(el('div', 'says', R, s.says ?? ''), 0.4, top, { w: 34.5 }); top += where(says, R).h + 1.4;
     const how = put(el('div', 'how', R), 0.4, top, { w: 24.5 });
-    for (const t of steps((typeof s.cast === 'string' ? s.cast : s.cast?.[device] ?? s.cast?.keys) ?? '')) el('div', '', how).innerHTML = `&mdash; <b>${t}</b>`;
-    if (N.then) el('div', 'red', how).innerHTML = `&mdash; ${N.then}`;
+    for (const t of steps((typeof s.cast === 'string' ? s.cast : s.cast?.[device] ?? s.cast?.keys) ?? '')) el('b', '', el('div', '', how, '— '), t);
+    if (N.then) el('div', 'red', how, `— ${N.then}`);
     top += where(how, R).h;
     if (N.pet) { doodle(R, N.pet[0], 26.2, 21.4, 9, 10); scrawl(R, N.pet[1], 26.4, 30.4, { size: 1.6, rot: -3, w: 11.5 }); arrow(svg, 26.2, 30.6, 21.4, 36.2); }
     // its own circle: a wash of its colour, the circle in ink (written afresh), its medallion at the heart, and what a hand would rule round it
@@ -316,17 +453,17 @@ export function createBook({ box: root, spells, bar: bar0, keys = ['1', '2', '3'
     if (N.gold) { const e = scrawl(R, N.gold, 45.8, 34.6, { size: 1.6, rot: -2, c: 'gold', w: 15.6 }); y = Math.max(y, 34.6 + where(e, R).h + 0.7); }
     // his drawing of what it does (one he has not drawn yet has a word instead)
     const down = Math.max(32.4, top + 1.2);
-    { const d = put(picture(R, `study-${s.key}`, 'drawing'), -1.4, down, { w: 46, rot: -0.8 }), none = scrawl(R, '(not drawn yet. ask me later.)', 5, 44, { size: 2.2, rot: -4, w: 30 }); none.hidden = true; d.addEventListener('error', () => { none.hidden = false; }); }
+    { const d = put(picture(R, `study-${s.key}`, 'drawing'), -1.4, down, { w: 46, rot: -0.8 }), none = scrawl(R, '（图还没画。晚点再问。）', 5, 44, { size: 2.2, rot: -4, w: 30 }); none.hidden = true; d.addEventListener('error', () => { none.hidden = false; }); }
     // down the edge of the page: his warning, what he added, what he stuck in, his second thought, his tally
     if (N.warn) { const e = scrawl(R, N.warn, 42, y, { size: 2.05, rot: 3, c: 'red', w: 18.6 }); lined(svg, R, e, 3, RED); y += where(e, R).h + 1.7; }
     if (N.after) { const e = scrawl(R, N.after, 44.2, y, { size: 1.5, rot: 2, w: 17 }); y += where(e, R).h + 0.6; }
     if (N.stuck && y < 47) { doodle(R, N.stuck, 52.4, y, 8, 6); y += 7.4; }
     if (N.red) { const e = scrawl(R, N.red, 43.6, y + 0.6, { size: 1.75, rot: -2, c: 'red', w: 15.6 }); y += where(e, R).h + 1.9; }
-    if (N.count && y < 63.4) { const e = scrawl(R, N.count[0], 44, y, { size: 1.6 }), b = where(e, R); if (N.count[1]) tally(svg, b.x + b.w + 0.6, y + 0.25, N.count[1]); else scrawl(R, 'none.', b.x + b.w + 0.5, y - 0.1, { size: 1.7, rot: -3, c: 'red' }); if (N.count[2]) scrawl(R, N.count[2], b.x + b.w + 1 + Math.ceil(N.count[1] / 5) * 3.4, y, { size: 1.4, rot: 3, c: 'red' }); y += 2.9; }
+    if (N.count && y < 63.4) { const e = scrawl(R, N.count[0], 44, y, { size: 1.6 }), b = where(e, R); if (N.count[1]) tally(svg, b.x + b.w + 0.6, y + 0.25, N.count[1]); else scrawl(R, '没了。', b.x + b.w + 0.5, y - 0.1, { size: 1.7, rot: -3, c: 'red' }); if (N.count[2]) scrawl(R, N.count[2], b.x + b.w + 1 + Math.ceil(N.count[1] / 5) * 3.4, y, { size: 1.4, rot: 3, c: 'red' }); y += 2.9; }
     if (y < 62.6) put(runed(R, [5, 2, 3]), 43.6, y - 0.4, { rot: -2 });
-    if (key !== null) { const e = put(el('div', 'note', R, 'tied to ribbon'), 44.4, 66.4, { rot: -1 }), kx = 44.4 + where(e, R).w + 1.3, fig = put(el('div', 'note num', R, String(key)), kx, 66), f = where(fig, R); stroke(svg, loop(f.x + f.w / 2, f.y + f.h / 2 + 0.1, 1.5, 1.6, 1.08), { w: 0.15 }); }
+    if (key !== null) { const e = put(el('div', 'note', R, '绑定键位'), 44.4, 66.4, { rot: -1 }), kx = 44.4 + where(e, R).w + 1.3, fig = put(el('div', 'note num', R, String(key)), kx, 66), f = where(fig, R); stroke(svg, loop(f.x + f.w / 2, f.y + f.h / 2 + 0.1, 1.5, 1.6, 1.08), { w: 0.15 }); }
     // up the edge, in the blue ink; at the foot of his drawing; where the cat went; and the blot
-    if (N.side) { const e = scrawl(R, N.side, 60.9, Math.min(66, 4 + N.side.length * 0.68), { size: 1.45, c: 'blue' }); e.style.transformOrigin = '0 0'; e.style.transform = 'rotate(-90deg)'; }
+    if (N.side) { const e = scrawl(R, N.side, 60.9, 0, { size: 1.45, c: 'blue' }); e.style.top = `calc(var(--u) * ${Math.min(66, 4 + where(e, R).w).toFixed(2)})`; e.style.transformOrigin = '0 0'; e.style.transform = 'rotate(-90deg)'; }
     if (N.foot) { doodle(R, N.foot[0], 22.4, 59.8, 6.6, -2); scrawl(R, N.foot[1], 21.6, 66.8, { size: 1.5, rot: -2, c: 'blue' }); }
     if (N.paws) { paws(svg, 0.6, 69, 16.8, 64.2, 6); scrawl(R, N.paws, 0.4, 70.2, { size: 1.35, rot: -1 }); }
     if (N.blot) { blot(svg, 34.6, 70.5, 0.82); scrawl(R, N.blot, 36.2, 69.7, { size: 1.35, rot: -1.5 }); }
@@ -350,20 +487,24 @@ export function createBook({ box: root, spells, bar: bar0, keys = ['1', '2', '3'
     for (const e of L.querySelectorAll('.leafward')) add(e, { by: Number(e.dataset.by) }, 10);
   }
   /** Both pages set down again as they are: when his hand has come (the face), and when the window is another size. */
-  const relay = () => { if (root.hidden) return; list(); const i = at; at = -1; to(i, false); measure(); };
+  const relay = () => { if (root.hidden || touchMode()) return; list(); const i = at; at = -1; to(i, false); measure(); };
   const under = () => targets.find((t) => px >= t.l && px <= t.r && py >= t.t && py <= t.b) ?? null;
   const place = () => { mark.style.transform = `translate(${px.toFixed(1)}px, ${py.toFixed(1)}px)`; };
   function to(i, sound = true) {
     if (i === at || !spells[i]) return;
     at = i;
-    study(i); ringed();
-    for (const h of hung) h.med.classList.toggle('on', h.i === at);
+    if (touchMode()) {
+      if (touchBinding) cancelTouchBinding(); else refreshTouch();
+    } else {
+      study(i); ringed();
+      for (const h of hung) h.med.classList.toggle('on', h.i === at);
+    }
     if (sound && clock - lastMove > 0.05) { lastMove = clock; heard('move'); }
   }
   /** The list turned on a leaf, or back. */
   function turn(by) {
     const next = Math.max(0, Math.min(leaves - 1, leaf + Math.sign(by)));
-    if (wheelOn || next === leaf || clock - lastLeaf < 0.14) return;
+    if (touchMode() || wheelOn || next === leaf || clock - lastLeaf < 0.14) return;
     leaf = next; lastLeaf = clock;
     list(); measure(); over = under();
     heard('choose');
@@ -372,10 +513,15 @@ export function createBook({ box: root, spells, bar: bar0, keys = ['1', '2', '3'
     if (shown) return;
     keyOff();
     clearTimeout(hiding);
-    shown = true; sticky = !held; from = i; heldFor = 0; moved = false; at = -1; over = null;
+    shown = true; sticky = !held || touchMode(); from = i; heldFor = 0; moved = false; at = -1; over = null;
     root.hidden = false; void root.offsetWidth; root.classList.add('up'); document.body.classList.add('booked');
     tip.innerHTML = sticky ? tips.stay : tips.held;
     leaf = Math.floor(i / per); hand = i;
+    if (touchMode()) {
+      showTouchPages(i);
+      heard('open');
+      return;
+    }
     for (const h of hung) h.el.classList.toggle('on', h.i === hand);
     list(); to(i, false); measure();
     // (the point of light begins on the spell in hand, in his list)
@@ -386,8 +532,8 @@ export function createBook({ box: root, spells, bar: bar0, keys = ['1', '2', '3'
   }
   function close(take) {
     if (!shown) return -1;
-    wheelOff(); keyOff();
-    shown = false; sticky = false;
+    wheelOff(); keyOff(); cancelTouchBinding();
+    shown = false; sticky = false; touchBookDisplayed = false;
     root.classList.remove('up'); document.body.classList.remove('booked');
     hiding = setTimeout(() => { root.hidden = true; }, 220);
     heard(take && at !== from ? 'choose' : 'back');
@@ -418,12 +564,11 @@ export function createBook({ box: root, spells, bar: bar0, keys = ['1', '2', '3'
   function speak() {
     const mine = bar.indexOf(wi);
     stones.forEach((s, k) => { s.classList.toggle('pick', k === pick); s.classList.toggle('own', k === mine); s.firstChild?.classList.toggle('on', k === pick); figures[k].classList.toggle('pick', k === pick); });
-    // (A key's figure is set in the page's own lettering, in his writing too: it is to be read at a glance. A key
-    // that is not a figure is called a key: "the - key".)
-    const fig = (k) => { const b = el('b', '', null, keys[k]); return /\d/.test(keys[k]) ? [b] : ['the ', b, ' key']; };
-    if (pick < 0) { saying.replaceChildren('which key?'); more.replaceChildren(...(mine < 0 ? [] : ['(it is on ', ...fig(mine), ' now.)'])); }
-    else if (pick === mine) { saying.replaceChildren('on ', ...fig(pick), ' already.'); more.replaceChildren(); }
-    else { saying.replaceChildren('on ', ...fig(pick), '.'); more.replaceChildren(...(mine < 0 ? [`${spells[bar[pick]].name} comes off.`] : [`${spells[bar[pick]].name} goes to `, ...fig(mine), '.'])); }
+    // (A key's figure is set in the page's own lettering, in his writing too: it is to be read at a glance.)
+    const fig = (k) => el('b', '', null, keys[k]);
+    if (pick < 0) { saying.replaceChildren('绑定到哪个键？'); more.replaceChildren(...(mine < 0 ? [] : ['（当前绑定 ', fig(mine), ' 键。）'])); }
+    else if (pick === mine) { saying.replaceChildren('已绑定 ', fig(pick), ' 键。'); more.replaceChildren(); }
+    else { saying.replaceChildren('绑定到 ', fig(pick), ' 键。'); more.replaceChildren(...(mine < 0 ? [`${spellName(spells[bar[pick]])}将解除绑定。`] : [`${spellName(spells[bar[pick]])}换到 `, fig(mine), ' 键。'])); }
   }
   /** The wheel brought up round a spell (`i`), its middle on that spell where the window has room for all of it. `ask`: it is up to ask which key, and waits. */
   function wheelUp(i, cx, cy, ask = false) {
@@ -497,7 +642,7 @@ export function createBook({ box: root, spells, bar: bar0, keys = ['1', '2', '3'
   function keyShow() {
     const i = keying.i, mine = bar.indexOf(i), b = (k) => `<b>${keys[k]}</b>`;
     hung.forEach((h, k) => h.el.classList.toggle('pick', k === slot));
-    keyNote.innerHTML = slot === mine ? `${spells[i].name} is on ${b(slot)} already<span class="sub">nothing changes</span>` : `${spells[i].name} on ${b(slot)}<span class="sub">${mine < 0 ? `${spells[bar[slot]].name} comes off` : `${spells[bar[slot]].name} goes to ${b(mine)}`}</span>`;
+    keyNote.innerHTML = slot === mine ? `${spellName(spells[i])}已绑定 ${b(slot)} 键<span class="sub">保持原样</span>` : `将${spellName(spells[i])}绑定到 ${b(slot)} 键<span class="sub">${mine < 0 ? `${spellName(spells[bar[slot]])}将解除绑定` : `${spellName(spells[bar[slot]])}换到 ${b(mine)} 键`}</span>`;
     keyNote.innerHTML += `<span class="how">${tips.key}</span>`;
   }
   /** A spell is to be given a key: the choice begins on the key it has, or on the key of the spell in hand. `taking`: it is being taken up by this. */
@@ -553,7 +698,7 @@ export function createBook({ box: root, spells, bar: bar0, keys = ['1', '2', '3'
      * and takes it up, and a click off every key is never mind. -1 wherever nothing is taken.
      */
     take() {
-      if (!shown) return -1;
+      if (!shown || touchMode()) return -1;
       if (wheelOn) { if (!asking) return -1; armed = false; if (pick >= 0) return chosen(); refused(); return -1; }
       if (over?.by) { turn(over.by); return -1; }
       if (spells[at] && !bar.includes(at)) { ask(at, true); return -1; }
@@ -580,7 +725,7 @@ export function createBook({ box: root, spells, bar: bar0, keys = ['1', '2', '3'
      * a step left or right moves along the ribbons, `ok` is yes and `back` never mind. Gives back a spell taken up, or -1.
      */
     pad({ nav = null, ok = false, back = false, alt = false, leaf: by = 0 } = {}) {
-      if (!shown) return -1;
+      if (!shown || touchMode()) return -1;
       // (the wheel of keys, brought up with the mouse: yes and never mind, as they were)
       if (wheelOn) { if (asking && ok) return chosen(); if (asking && back) refused(); return -1; }
       if (keying) {
@@ -606,6 +751,11 @@ export function createBook({ box: root, spells, bar: bar0, keys = ['1', '2', '3'
       const ribbon = shown && !wheelOn && over?.hung && over.i === at;
       keyOff(); bar = [...to]; hang(); keyed();
       if (!shown) return;
+      if (touchMode()) {
+        if (touchBinding) cancelTouchBinding(); else refreshTouch();
+        heard('choose');
+        return;
+      }
       wheelOff();
       const i = at; list(); at = -1; this.show(i, true); measure();
       if (ribbon) { const r = hung.find((h) => h.i === i)?.med.getBoundingClientRect(); if (r) { px = r.left + r.width * 0.56; py = r.top + r.height * 0.56; place(); } }
@@ -624,7 +774,7 @@ export function createBook({ box: root, spells, bar: bar0, keys = ['1', '2', '3'
     wheel(down) {
       const struck = down && !wheelWas, let_ = !down && wheelWas;
       wheelWas = down;
-      if (!shown) return -1;
+      if (!shown || touchMode()) return -1;
       if (wheelOn && asking) return struck && pick >= 0 ? chosen() : -1;
       if (struck && !wheelOn && over?.i !== undefined) wheelUp(over.i, over.cx, over.cy);
       else if (let_ && wheelOn) { if (pick >= 0) chosen(); else refused(); }
@@ -656,6 +806,11 @@ export function createBook({ box: root, spells, bar: bar0, keys = ['1', '2', '3'
      */
     steer(dx, dy, stick, dt = 0) {
       if (!shown) return false;
+      if (touchMode()) {
+        // A hybrid device can receive its first touch while the desktop book is already open.
+        if (!touchBookDisplayed) { wheelOff(); keyOff(); sticky = true; showTouchPages(at); }
+        return true;
+      }
       // (The wheel of keys up: a stick pushed over points straight at a key, and comes back to the middle let go;
       // the mouse moves the light as ever. Past the middle, the light is on whichever key it is nearest the way of:
       // however far, while the wheel is held (a flick goes where it likes); but where it waits to be clicked, only
@@ -685,18 +840,20 @@ export function createBook({ box: root, spells, bar: bar0, keys = ['1', '2', '3'
     update(dt) {
       pace += ((shown ? SLOW : 1) - pace) * Math.min(1, dt * (shown ? 16 : 9));
       if (!shown) return;
-      clock += dt; turned += dt * 0.5;
+      clock += dt;
+      if (touchMode()) return;
+      turned += dt * 0.5;
       written = Math.min(1, written + dt / 0.7);
       draw();
     },
-    resize() { if (shown) { wheelOff(); keyOff(); px = Math.min(px, innerWidth - 4); py = Math.min(py, innerHeight - 4); place(); relay(); written = 1; draw(); } },
+    resize() { if (shown && !touchMode()) { wheelOff(); keyOff(); px = Math.min(px, innerWidth - 4); py = Math.min(py, innerHeight - 4); place(); relay(); written = 1; draw(); } },
     /**
      * While the game loads, under its cover: the book is laid out and painted, and its circle drawn, once. A page
      * and a card build a thing the first time it is really drawn, and that is not to be the first time the book is
      * asked for. Called with true, and with false as they begin.
      */
     warm(on) {
-      if (shown) return;
+      if (shown || touchMode()) return;
       root.hidden = !on; root.classList.toggle('up', on);
       if (!on) { at = -1; return; }
       leaf = 0; list(); to(bar[0], false); written = 1; draw();

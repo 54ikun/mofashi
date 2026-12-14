@@ -24,7 +24,7 @@ try {
     await p.waitForTimeout(600);
     return { p, f, problems };
   };
-  const tell = (x) => x.f.evaluate(() => { const D = window.lab.duel, N = window.lab.net, s = document.getElementById('seek'), l = document.getElementById('lobby'); return { net: N.state.phase, phase: D.game.phase, round: D.game.round, remote: D.foe.remote === true, rival: D.game.rival, seek: s.hidden ? null : s.textContent, titled: document.body.classList.contains('titled'), menu: l.hidden || l.classList.contains('gone') ? null : [...l.querySelectorAll('button')].map((b) => b.textContent).join(' | '), hp: Math.round(D.you.hp) }; });
+  const tell = (x) => x.f.evaluate(() => { const D = window.lab.duel, N = window.lab.net, s = document.getElementById('seek'), l = document.getElementById('lobby'); return { net: N.state.phase, phase: D.game.phase, round: D.game.round, remote: D.foe.remote === true, rival: D.game.rival, seek: s.hidden ? null : s.textContent, titled: document.body.classList.contains('titled'), menu: l.hidden || l.classList.contains('gone') ? null : [...l.querySelectorAll('button[data-do]')].map((b) => b.dataset.do), hp: Math.round(D.you.hp) }; });
   const click = (x, what) => x.f.click(`#lobby button[data-do="${what}"]`);
 
   // --- a rival comes while the wait is spent practising
@@ -32,17 +32,17 @@ try {
   await click(A, 'quick');
   await A.f.waitForFunction(() => window.lab.net.state.phase === 'waiting' && document.querySelector('#lobby button[data-do="warmup"]'), null, { timeout: 20000 });
   let a = await tell(A);
-  check(a.menu === 'Practise while you wait | Back', 'looking for a rival, the wait can be spent practising', a.menu);
+  check(a.menu?.join(' | ') === 'warmup | back', 'looking for a rival, the wait can be spent practising', a.menu?.join(' | '));
   await click(A, 'warmup');
   await A.f.waitForFunction(() => window.lab.duel.game.phase === 'fight', null, { timeout: 20000 });
   a = await tell(A);
-  check(a.net === 'waiting' && !a.remote && !a.titled && a.seek === 'Looking for a rival', 'the practice begins against the game\'s own rival, still looking, and says so', JSON.stringify(a));
+  check(a.net === 'waiting' && !a.remote && !a.titled && a.seek === '正在寻找对手', 'the practice begins against the game\'s own rival, still looking, and says so', JSON.stringify(a));
   await A.p.waitForTimeout(2500);
   await click(B, 'quick');
   await Promise.all([A, B].map((x) => x.f.waitForFunction(() => window.lab.net.state.phase === 'playing', null, { timeout: 20000 })));
   await A.p.waitForTimeout(400);
   a = await tell(A); let b = await tell(B);
-  check(a.remote && a.round === 1 && a.phase === 'ready' && a.hp === 100 && a.seek === 'Your rival is here', 'a rival comes: the match begins over the practice, from its first round, and the page says so', JSON.stringify(a));
+  check(a.remote && a.round === 1 && a.phase === 'ready' && a.hp === 100 && a.seek === '对手已就位', 'a rival comes: the match begins over the practice, from its first round, and the page says so', JSON.stringify(a));
   check(b.remote && b.round === 1 && !b.titled, 'and for the one who came, as any match', JSON.stringify(b));
   await Promise.all([A, B].map((x) => x.f.waitForFunction(() => window.lab.duel.game.phase === 'fight', null, { timeout: 20000 })));
   await A.p.waitForTimeout(3500);
@@ -60,7 +60,7 @@ try {
   await A.f.evaluate(() => window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyP', key: 'p', bubbles: true })));
   await A.p.waitForTimeout(500);
   a = await tell(A);
-  check(a.menu?.startsWith('Resume'), 'the practice can be stopped while looking', a.menu ?? 'no menu');
+  check(a.menu?.[0] === 'resume', 'the practice can be stopped while looking', a.menu?.join(' | ') ?? 'no menu');
   await click(B, 'quick');
   await Promise.all([A, B].map((x) => x.f.waitForFunction(() => window.lab.net.state.phase === 'playing', null, { timeout: 20000 })));
   await A.f.waitForFunction(() => window.lab.duel.game.phase === 'fight', null, { timeout: 20000 }).catch(() => {});
@@ -79,7 +79,7 @@ try {
   await click(A, 'leave');
   await A.p.waitForTimeout(1200);
   a = await tell(A);
-  check(a.titled && a.net === 'idle' && a.seek === null && a.menu?.includes('Quick match'), 'leaving the practice is leaving the looking: back at the title', JSON.stringify(a));
+  check(a.titled && a.net === 'idle' && a.seek === null && a.menu?.includes('quick'), 'leaving the practice is leaving the looking: back at the title', JSON.stringify(a));
   await click(B, 'quick');
   await B.p.waitForTimeout(3000);
   a = await tell(A); b = await tell(B);

@@ -135,29 +135,29 @@ export function createVersusNet({ versus, parent = document.body, onChange = () 
   // ---- what is seen of it: a small panel, when the mouse is free (or while waiting) ----
   const css = document.createElement('style');
   css.textContent = `
-    #vnet { position: fixed; left: 50%; top: 21vh; transform: translateX(-50%); z-index: 60; display: none; flex-direction: column; align-items: center; gap: 1.1vh; padding: 1.8vh 2.6vh; border-radius: 1.4vh; background: rgba(17,12,34,.86); box-shadow: inset 0 0 0 1px rgba(241,217,164,.5), 0 .6vh 2.4vh rgba(6,4,16,.6); color: #f6ead0; font: 600 1.9vh/1.2 'Palatino Linotype', 'Book Antiqua', Palatino, Georgia, serif; text-align: center; }
+    #vnet { position: fixed; left: 50%; top: 21vh; transform: translateX(-50%); z-index: 60; display: none; flex-direction: column; align-items: center; gap: 1.1vh; padding: 1.8vh 2.6vh; border-radius: 1.4vh; background: rgba(17,12,34,.86); box-shadow: inset 0 0 0 1px rgba(241,217,164,.5), 0 .6vh 2.4vh rgba(6,4,16,.6); color: #f6ead0; font: 600 1.9vh/1.2 'Palatino Linotype', 'Book Antiqua', Palatino, Georgia, 'Noto Serif CJK SC', 'Songti SC', SimSun, serif; text-align: center; }
     #vnet.show { display: flex; } body.shot #vnet { display: none; }
     #vnet .row { display: flex; gap: 1.2vh; }
     #vnet button { font: inherit; color: #1a1230; background: linear-gradient(#f8e0a0, #c8963f); border: 0; border-radius: .9vh; padding: .9vh 1.8vh; cursor: pointer; }
     #vnet button.plain { color: #f1d9a4; background: none; box-shadow: inset 0 0 0 1px rgba(241,217,164,.55); }
     #vnet small { font-size: 1.5vh; opacity: .8; font-weight: 400; letter-spacing: .04em; }
     #vnet b { color: #ffd27a; letter-spacing: .12em; }
-    #vquiet { position: fixed; left: 0; right: 0; top: 34%; z-index: 59; text-align: center; color: #f1d9a4; font: 600 2.6vh/1 'Palatino Linotype', Georgia, serif; letter-spacing: .2em; text-transform: uppercase; text-shadow: 0 2px 10px rgba(6,4,16,.9); display: none; }
+    #vquiet { position: fixed; left: 0; right: 0; top: 34%; z-index: 59; text-align: center; color: #f1d9a4; font: 600 2.6vh/1 'Palatino Linotype', Georgia, 'Noto Serif CJK SC', 'Songti SC', SimSun, serif; letter-spacing: .2em; text-transform: uppercase; text-shadow: 0 2px 10px rgba(6,4,16,.9); display: none; }
     #vquiet.show { display: block; }`;
   document.head.appendChild(css);
   const box = document.createElement('div'); box.id = 'vnet'; parent.appendChild(box);
-  const quietEl = document.createElement('div'); quietEl.id = 'vquiet'; quietEl.textContent = 'Connection lost…'; parent.appendChild(quietEl);
-  const WHY = { old_duel: 'That link is for the old duel', left: 'Your rival left', lost: 'Connection lost', room_full: 'That fight is full', not_found: 'No such fight', failed: 'Could not connect' };
+  const quietEl = document.createElement('div'); quietEl.id = 'vquiet'; quietEl.textContent = '连接已断开…'; parent.appendChild(quietEl);
+  const WHY = { old_duel: '此链接属于旧版决斗', left: '对手已离开', lost: '连接已断开', room_full: '这个房间已满', not_found: '找不到这个房间', failed: '无法连接' };
   function draw() {
     const s = state, free = !document.pointerLockElement;
     quietEl.classList.toggle('show', s.phase === 'playing' && s.quiet);
     if (s.phase === 'off') { box.classList.remove('show'); return; }
     box.classList.toggle('show', s.phase === 'waiting' || s.phase === 'joining' || free);
     const why = s.why ? `<small>${WHY[s.why] ?? WHY.failed}</small>` : '';
-    box.innerHTML = s.phase === 'idle' ? `${why}<div class="row"><button data-do="friend">Play a friend</button><button data-do="quick">Quick match</button></div>`
-      : s.phase === 'joining' ? 'Joining…'
-        : s.phase === 'waiting' ? `Waiting for a rival${s.code ? ` · <b>${s.code}</b>` : ''}<div class="row"><button data-do="copy">${s.copied ? 'Copied' : 'Copy link'}</button><button class="plain" data-do="leave">Leave</button></div>${s.copied && !s.copied.copied && s.copied.link ? `<small>${s.copied.link}</small>` : ''}`
-          : `Against ${s.rival ?? 'a rival'}<small>${s.direct ? 'direct' : 'by the room'} · ${Math.round(s.lag)} ms</small><div class="row"><button class="plain" data-do="leave">Leave</button></div>`;
+    box.innerHTML = s.phase === 'idle' ? `${why}<div class="row"><button data-do="friend">与好友对战</button><button data-do="quick">快速匹配</button></div>`
+      : s.phase === 'joining' ? '正在加入…'
+        : s.phase === 'waiting' ? `正在等待对手${s.code ? ` · <b>${s.code}</b>` : ''}<div class="row"><button data-do="copy">${s.copied ? '已复制' : '复制链接'}</button><button class="plain" data-do="leave">离开</button></div>${s.copied && !s.copied.copied && s.copied.link ? `<small>${s.copied.link}</small>` : ''}`
+          : `对手：${s.rival ?? '联机玩家'}<small>${s.direct ? '直连' : '房间中继'} · ${Math.round(s.lag)} ms</small><div class="row"><button class="plain" data-do="leave">离开</button></div>`;
   }
   box.addEventListener('click', (e) => {
     const act = e.target?.dataset?.do;

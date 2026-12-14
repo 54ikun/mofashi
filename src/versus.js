@@ -86,7 +86,7 @@ export function createVersus({ world, fx, scene, camera, walker, spells, ruin, o
   walker.kit = RULES.move; foe.w.kit = RULES.move;
   foe.feet = foe.w.feet; foe.w.place(home.x, home.z, start.yaw + Math.PI);
   // (`mode`: fight; train, where they lose nothing; dummy, where he stands and is counted)
-  const MODES = ['fight', 'train', 'dummy'], NAMES = { fight: '', train: 'Training', dummy: 'Dummy' };
+  const MODES = ['fight', 'train', 'dummy'], NAMES = { fight: '', train: '训练', dummy: '木桩' };
   const game = { phase: 'fight', mode: MODES.includes(mode) ? mode : 'fight', t: 0, won: { you: 0, foe: 0 }, heard: [], shake: 0, hurt: 0, dealt: 0, last: 0, since: 9 };
   let clock = 0;
   // (another player in the rival's place, while there is one: versus-net.js; all of it is further down)
@@ -98,7 +98,7 @@ export function createVersus({ world, fx, scene, camera, walker, spells, ruin, o
   // ---- what is seen of it: two bars and the count ----
   const css = document.createElement('style');
   css.textContent = `
-    #versus { position: fixed; inset: 0; pointer-events: none; z-index: 20; font: 600 12px/1 Georgia, serif; letter-spacing: .14em; color: #f4ecd8; text-transform: uppercase; }
+    #versus { position: fixed; inset: 0; pointer-events: none; z-index: 20; font: 600 12px/1 Georgia, 'Noto Serif CJK SC', 'Songti SC', SimSun, serif; letter-spacing: .14em; color: #f4ecd8; text-transform: uppercase; }
     body.shot #versus { display: none; }
     #versus .bar { position: absolute; left: 50%; transform: translateX(-50%); width: min(340px, 60vw); }
     #versus .you { bottom: 64px; } #versus .foe { top: 24px; }
@@ -117,16 +117,16 @@ export function createVersus({ world, fx, scene, camera, walker, spells, ruin, o
   document.head.appendChild(css);
   const el = document.createElement('div'); el.id = 'versus';
   el.innerHTML = `<div class="hurt"></div>
-    <div class="bar foe"><div class="name"><span>Rival</span><span class="n"></span></div><div class="well"><div class="lost"></div><div class="left"></div></div></div>
-    <div class="bar you"><div class="name"><span>You</span><span class="n"></span></div><div class="well"><div class="lost"></div><div class="left"></div></div></div>
-    <div class="mode"></div><div class="call"></div><div class="broke">Broken</div>`;
+    <div class="bar foe"><div class="name"><span>对手</span><span class="n"></span></div><div class="well"><div class="lost"></div><div class="left"></div></div></div>
+    <div class="bar you"><div class="name"><span>你</span><span class="n"></span></div><div class="well"><div class="lost"></div><div class="left"></div></div></div>
+    <div class="mode"></div><div class="call"></div><div class="broke">施法中断</div>`;
   parent.appendChild(el);
   // (the duel's UI shows the lives, the count and the words now: of this, only the line that says the mode is kept, under the round's seal)
   css.textContent += '#versus .bar, #versus .call, #versus .broke, #versus .hurt { display: none; } #versus .mode { top: calc(clamp(0.8px, 0.115vh, 1.6px) * 122); }';
   const $ = (q) => el.querySelector(q), saidEl = $('.call'), hurtEl = $('.hurt'), brokeEl = $('.broke');
   let brokeT = 0;
   const modeEl = $('.mode');
-  function label() { if (net) { modeEl.innerHTML = ''; return; } const m = game.mode; modeEl.innerHTML = `${m === 'fight' ? '' : `<b>${NAMES[m]}</b> &nbsp; `}${m === 'dummy' && game.dealt ? `last ${game.last.toFixed(0)} &nbsp; total ${game.dealt.toFixed(0)} &nbsp; ` : ''}T: mode`; }
+  function label() { if (net) { modeEl.innerHTML = ''; return; } const m = game.mode; modeEl.innerHTML = `${m === 'fight' ? '' : `<b>${NAMES[m]}</b> &nbsp; `}${m === 'dummy' && game.dealt ? `上次伤害 ${game.last.toFixed(0)} &nbsp; 总伤害 ${game.dealt.toFixed(0)} &nbsp; ` : ''}T：切换模式`; }
   function bars() {
     for (const w of [you, foe]) {
       const pc = `${Math.max(0, (w.hp / F.hp) * 100)}%`;
@@ -201,7 +201,7 @@ export function createVersus({ world, fx, scene, camera, walker, spells, ruin, o
       w.dead = true; game.phase = 'down'; game.t = 0; game.won[w === you ? 'foe' : 'you']++;
       if (net) net.overAt = net.overAt > net.fightAt ? Math.min(net.overAt, net.now()) : net.now();
       say(`${w.who} down`);
-      saidEl.textContent = w === you ? 'Down' : 'Rival down'; saidEl.style.opacity = 1;
+      saidEl.textContent = w === you ? '你倒下了' : '对手倒下'; saidEl.style.opacity = 1;
       if (w === you) spells.broken(F.back); else { foe.hold = -1; foe.plan = null; }
     }
     bars();
@@ -706,7 +706,7 @@ export function createVersus({ world, fx, scene, camera, walker, spells, ruin, o
     /** Another player takes the rival's place: link is { side (0: first in the room), now(), send(event), fightAt, rival, lag() }. */
     online(link) {
       net = { ...link, overAt: 0 }; dealt = {};
-      game.mode = 'fight'; game.won.you = game.won.foe = 0; game.rival = link.rival ?? 'Rival';
+      game.mode = 'fight'; game.won.you = game.won.foe = 0; game.rival = link.rival ?? '对手';
       if (foeWard) foeWard.passive = true;
       label(); again();
     },
@@ -737,8 +737,8 @@ export function createVersus({ world, fx, scene, camera, walker, spells, ruin, o
       hurtEl.style.opacity = (game.hurt * 0.8).toFixed(3);
       { const m = game.mode, down = game.phase === 'down';
         hud.update(realDt, { you, foe, mind: {}, biting: false, game: { won: game.won, hurt: game.hurt, phase: 'fight', round: game.won.you + game.won.foe + 1,
-          rival: net ? game.rival : m === 'dummy' ? 'Dummy' : 'Rival', say: down ? (you.dead && foe.dead ? 'Both down' : you.dead ? 'Down' : 'Rival down') : net && game.phase === 'ready' ? `Round ${game.round ?? 1}` : '',
-          rules: net ? '' : m === 'fight' ? 'T: mode' : m === 'train' ? 'Training · T: mode' : game.dealt ? `Dummy · last ${game.last.toFixed(0)} · total ${game.dealt.toFixed(0)}` : 'Dummy · T: mode' } }); }
+          rival: net ? game.rival : m === 'dummy' ? '木桩' : '对手', say: down ? (you.dead && foe.dead ? '双方倒下' : you.dead ? '你倒下了' : '对手倒下') : net && game.phase === 'ready' ? `第 ${game.round ?? 1} 回合` : '',
+          rules: net ? '' : m === 'fight' ? 'T：切换模式' : m === 'train' ? '训练 · T：切换模式' : game.dealt ? `木桩 · 上次伤害 ${game.last.toFixed(0)} · 总伤害 ${game.dealt.toFixed(0)}` : '木桩 · T：切换模式' } }); }
       brokeT = Math.max(0, brokeT - realDt); brokeEl.style.opacity = brokeT > 0 ? 1 : 0;
       if (net) {
         if (game.phase === 'ready' && net.now() >= net.fightAt) { game.phase = 'fight'; game.t = 0; }

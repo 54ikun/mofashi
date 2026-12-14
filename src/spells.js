@@ -34,36 +34,36 @@ export const COLOSSUS = new URLSearchParams(location.search).has('colossus');
 /** Hands (the title's own mode, ?sandbox&hands): the spells a hand held up to the camera can cast (hands.js). */
 export const HAND_SPELLS = ['cleave', 'smite', 'explosion', 'zenith', 'vermilion', 'gaze'];
 /** The move of the hand that begins each of them. */
-export const HAND_MOVES = { cleave: 'Point', smite: 'Fist up', explosion: 'Fist low', zenith: 'Open hand up', vermilion: 'Flick', gaze: 'Two fingers' };
+export const HAND_MOVES = { cleave: '伸出食指', smite: '举起拳头', explosion: '压低拳头', zenith: '举起手掌', vermilion: '甩动手腕', gaze: '伸出双指' };
 export const BOSS_SPELLS = ['cleave', 'constellation', 'vermilion', 'smite', 'zenith', 'domain', 'gaze', 'explosion', 'time'];
 // The bank: every spell there is. The staff carries as many of them as there are keys, one to a key (the bar); when
 // there are more spells than keys, which are carried is the player's to choose, in the book of spells (book.js), and
 // so is which key each is on.
-// What the book says of each: `says`, what it does; `cast`, how (one line, or one for the keys and one for a pad
+// What the book says of each: `displayName`, its localized title; `says`, what it does; `cast`, how (one line, or one for the keys and one for a pad
 // where they differ). `art`: the number of its painted medallion in public/ui, where that is not its place in this
 // list (each is given it here, so that a mode with fewer spells shows the same pictures). What the wizard wrote in its margins is in notes.js, and his drawing of it is public/book/study-<key>.webp.
 export const SPELLS = [
-  { key: 'fire', name: 'Fire', colour: '#ff7a1c', pour: false, sides: 3, says: 'A bolt that bursts where it lands, and sets light to what will burn.', cast: 'Hold for a ball of it, let go to throw' },
-  { key: 'frost', name: 'Frost', colour: '#9fe6ff', pour: true, sides: 6, says: 'Cold that whitens the grass, puts out fire, and freezes water hard enough to walk on.', cast: 'Hold to pour it' },
-  { key: 'wind', name: 'Wind', colour: '#dffff0', pour: false, sides: 4, says: 'A gust that lays the grass flat, strips the leaves, and drives fire on.', cast: 'Hold for a wider one, let go to throw' },
-  { key: 'growth', name: 'Growth', colour: '#7dff5a', pour: true, sides: 5, says: 'What was burnt or frozen comes back, and more: long grass, and flowers where there were none.', cast: 'Hold to pour it' },
-  { key: 'explosion', name: 'Explosion', colour: '#ff4a1c', pour: false, sides: 8, says: 'Circles gather in the sky over a place, and then nothing is left standing there.', cast: 'Hold until it goes; let go sooner and it comes to nothing' },
-  { key: 'singularity', name: 'Singularity', colour: '#a06bff', pour: false, sides: 7, says: 'A black hole, held open over a place. It takes in whatever is near, and throws it all out as it shuts.', cast: 'Hold it open, let go to shut it' },
-  { key: 'tornado', name: 'Tornado', colour: '#8fe0e4', pour: false, sides: 9, says: 'A whirlwind called down over a place, and led about by where the staff points.', cast: 'Hold to lead it, let go to leave it' },
-  { key: 'time', name: 'Time', colour: '#ffd98a', pour: false, sides: 12, says: 'Everything stops where it is, and you walk on. Wound back, what was broken mends.', cast: 'Press to stop it, hold to wind it back, press again to let it go' },
-  { key: 'cleave', name: 'Cleave', colour: '#fff1c9', pour: false, sides: 2, says: 'A line drawn across the view. Everything it crosses comes apart along it, the hill too.', cast: { keys: 'Click to stop time, drag up to three lines, tap to cut', pad: 'Press to stop time, hold and sweep up to three lines, tap to cut' } },
-  { key: 'gather', name: 'Gather', colour: '#f1e6c8', pour: false, sides: 11, sandbox: true, says: 'A dark bead goes up before the sun, and the meadow goes up to it: stones, trees, the land. Then it falls.', cast: 'Hold, facing the sun; let go to drop it' },
-  { key: 'zenith', name: 'Zenith', colour: '#ffb42a', pour: false, sides: 6, sandbox: true, says: 'A sun made over the staff. It carries you up into the sky under it, and is thrown at where you look.', cast: 'Hold, and it lifts you; look where it should go; let go to throw it' },
-  { key: 'doom', name: 'Doom', colour: '#e8262a', pour: false, sides: 13, sandbox: true, says: 'One word, said as if it were nothing. Then a hole opens in the sky and takes everything: the meadow, the other wizard, and you.', cast: 'Press once. There is no stopping it' },
-  { key: 'domain', name: 'Shrine', colour: '#ff3b3b', pour: false, sides: 5, sandbox: true, says: 'A dome of dark red closes over everything near, and all that stands in it is cut, over and over.', cast: { keys: 'Hold, then press 1 for the slow one, 2 for the fast', pad: 'Hold, then a shoulder or the d-pad: left for the slow one, right for the fast' } },
-  { key: 'gaze', name: 'Gaze', colour: '#ff3d3d', pour: false, sides: 10, sandbox: true, art: 'gaze', says: 'A pair of great eyes opens over a place. What stands under them is pressed down, a storey to a beat, and the ground with it.', cast: 'Hold, and they open where you point; let go, and they shut. A quick press is one blow' },
-  { key: 'smite', name: "Zeus's Spear", colour: '#3a9cff', pour: false, sides: 7, sandbox: true, art: 'smite', says: 'A spear of lightning, grown over your head and thrown. It plants itself where it lands; then the sky comes down it, with far more than was called for.', cast: 'Hold to grow the spear; let go to throw it where you look. The longer held, the worse it is' },
-  { key: 'colossus', name: 'Colossus', colour: '#ffd27a', pour: false, sides: 10, sandbox: true, says: 'A giant written in light stands up behind you, and brings his staff down the way you face.', cast: 'Hold to raise him, let go for the blow' },
-  { key: 'ward', name: 'Ward', art: 'ward', colour: '#8fe8ff', pour: false, sides: 6, sandbox: true, says: 'A ward drawn in the air, cell by cell. It stops what is small, and stands a while.', cast: 'Hold and draw it, let go to set it' },
-  { key: 'constellation', name: 'Constellation', art: 'constellation', colour: '#c9a8ff', pour: false, sides: 8, sandbox: true, says: 'Circles written in the air, and from each a shot that turns after what it was aimed at.', cast: BOSS ? 'Hold and draw circles, let go to fire' : 'Hold and draw circles, let go to fire. The other button: the great one' },
-  { key: 'earth', name: 'Earth', art: '10', colour: '#d9933f', pour: false, sides: 3, sandbox: true, says: 'Circles written on the ground, and out of each a pillar of rock that goes after them.', cast: 'Hold and look over the ground, let go to raise them' },
-  { key: 'vermilion', name: 'Vermilion', art: 'vermilion', colour: '#ff3b2f', pour: false, sides: 9, sandbox: true, says: BOSS ? 'A small red light for each press, eleven before a short wait. It goes after them.' : 'A small red light for each press, eleven before a short wait.', cast: 'Press, and press again' },
-  { key: 'nadir', name: 'Nadir', colour: '#9fd6ff', pour: false, sides: 8, sandbox: true, art: 'nadir', says: 'Power is drawn in out of the meadow. It takes you up past the clouds, and you are what comes down.', cast: 'Hold to gather it and rise; look where to land; let go, or click again, to fall' },
+  { key: 'fire', name: 'Fire', displayName: '火焰', colour: '#ff7a1c', pour: false, sides: 3, says: '射出一道火弹，落地炸开，点燃周围能烧的东西。', cast: '按住凝聚火球；松开投出' },
+  { key: 'frost', name: 'Frost', displayName: '冰霜', colour: '#9fe6ff', pour: true, sides: 6, says: '寒气使草地结霜，扑灭火焰，还能把水面冻到足以行走。', cast: '按住持续喷出寒气' },
+  { key: 'wind', name: 'Wind', displayName: '疾风', colour: '#dffff0', pour: false, sides: 4, says: '狂风压低草叶，卷走树叶，也会助长火势。', cast: '按住扩大风势；松开释放' },
+  { key: 'growth', name: 'Growth', displayName: '生长', colour: '#7dff5a', pour: true, sides: 5, says: '烧焦或冻坏的草木重获生机。草长得更高，连荒地也开出花来。', cast: '按住持续释放生长之力' },
+  { key: 'explosion', name: 'Explosion', displayName: '爆破', colour: '#ff4a1c', pour: false, sides: 8, says: '法阵在目标上空层层聚集。爆破过后，那里再没有什么站得住。', cast: '按住直到爆炸；提前松手会中断施法' },
+  { key: 'singularity', name: 'Singularity', displayName: '奇点', colour: '#a06bff', pour: false, sides: 7, says: '在目标上空张开黑洞，吞进附近的一切，关闭时再全部甩出去。', cast: '按住维持黑洞；松开关闭' },
+  { key: 'tornado', name: 'Tornado', displayName: '龙卷风', colour: '#8fe0e4', pour: false, sides: 9, says: '召来一道旋风，用法杖指引它移动。', cast: '按住引导旋风；松开后任它前行' },
+  { key: 'time', name: 'Time', displayName: '时间', colour: '#ffd98a', pour: false, sides: 12, says: '万物静止，唯有你还能前行。倒转时间，破损的事物也会复原。', cast: '轻按暂停时间；按住倒转时间；再轻按恢复流动' },
+  { key: 'cleave', name: 'Cleave', displayName: '裂斩', colour: '#fff1c9', pour: false, sides: 2, says: '在视野中画一道线。被它划过的一切都会沿线裂开，连山丘也不例外。', cast: { keys: '点击暂停时间；拖动划线，最多三道；轻点斩下', pad: '按下暂停时间；按住并扫动画线，最多三道；轻按斩下' } },
+  { key: 'gather', name: 'Gather', displayName: '聚岩', colour: '#f1e6c8', pour: false, sides: 11, sandbox: true, says: '黑珠升到太阳前，把草地连同石块、树木和泥土一并吸上去，然后轰然落下。', cast: '面朝太阳按住；松开让岩球坠落' },
+  { key: 'zenith', name: 'Zenith', displayName: '天顶之日', colour: '#ffb42a', pour: false, sides: 6, sandbox: true, says: '在法杖上方凝出一轮太阳。它载你升空，再飞向你注视的地方。', cast: '按住升空；看向目标；松开投出' },
+  { key: 'doom', name: 'Doom', displayName: '末日', colour: '#e8262a', pour: false, sides: 13, sandbox: true, says: '只需漫不经心地念出一个词，天空便裂开一道口子，吞掉草地、另一位巫师，还有你。', cast: '轻按一次，法术无法中止' },
+  { key: 'domain', name: 'Shrine', displayName: '神龛', colour: '#ff3b3b', pour: false, sides: 5, sandbox: true, says: '暗红色的穹顶扣住四周，反复切割罩在其中的一切。', cast: { keys: '按住蓄力；按 1 选慢斩，按 2 选快斩', pad: '按住蓄力；用肩键或方向键选择：左为慢斩，右为快斩' } },
+  { key: 'gaze', name: 'Gaze', displayName: '凝视', colour: '#ff3d3d', pour: false, sides: 10, sandbox: true, art: 'gaze', says: '一双巨眼在目标上空睁开。每次脉动都向下压垮一层，连地面也跟着下沉。', cast: '按住，让巨眼在瞄准处睁开；松开闭眼；轻按只打击一次' },
+  { key: 'smite', name: "Zeus's Spear", displayName: '宙斯之矛', colour: '#3a9cff', pour: false, sides: 7, sandbox: true, art: 'smite', says: '在头顶凝成闪电长矛并掷出。长矛扎进地面后，引来远胜于它的雷霆。', cast: '按住凝聚雷矛；松开掷向视线所指；蓄力越久，威力越大' },
+  { key: 'colossus', name: 'Colossus', displayName: '巨像', colour: '#ffd27a', pour: false, sides: 10, sandbox: true, says: '光铸巨人从你身后站起，朝你面向的方向砸下法杖。', cast: '按住唤起巨像；松开砸下法杖' },
+  { key: 'ward', name: 'Ward', displayName: '护盾', art: 'ward', colour: '#8fe8ff', pour: false, sides: 6, sandbox: true, says: '在空中一格格画出护盾。它能抵挡较小的攻击，并维持片刻。', cast: '按住绘制护盾；松开将它固定' },
+  { key: 'constellation', name: 'Constellation', displayName: '星座', art: 'constellation', colour: '#c9a8ff', pour: false, sides: 8, sandbox: true, says: '在空中勾出圆环，每个圆环都会射出一发追踪目标的飞弹。', cast: BOSS ? '按住画圆；松开发射' : '按住画圆；松开发射；用另一个键释放强化版' },
+  { key: 'earth', name: 'Earth', displayName: '地脉', art: '10', colour: '#d9933f', pour: false, sides: 3, sandbox: true, says: '在地面画出圆阵，岩柱从每个圆阵中冲出，追向目标。', cast: '按住并用视线扫过地面；松开升起岩柱' },
+  { key: 'vermilion', name: 'Vermilion', displayName: '朱焰', art: 'vermilion', colour: '#ff3b2f', pour: false, sides: 9, sandbox: true, says: BOSS ? '每按一次射出一道追踪敌人的红光。可连发十一道，之后需稍等片刻。' : '每按一次射出一道红光。可连发十一道，之后需稍等片刻。', cast: '轻按发射，可以连续轻按' },
+  { key: 'nadir', name: 'Nadir', displayName: '坠天', colour: '#9fd6ff', pour: false, sides: 8, sandbox: true, art: 'nadir', says: '从草地汲取力量，直冲云层之上。最后从天而降的，就是你自己。', cast: '按住蓄力升空；看向落点；松开或再次点击俯冲' },
 ].map((s, i) => ({ art: String(i + 1), ...s })).filter((s) => (!BOSS || BOSS_SPELLS.includes(s.key)) && (s.key !== 'colossus' || COLOSSUS) && (s.key !== 'ward' || VERSUS) && (s.key !== 'earth' || VERSUS || BOSS) && (s.key !== 'vermilion' || !VERSUS) && (s.key !== 'nadir' || !VERSUS));
 /** The keys spells are carried on, in their order: as each is written on a bead, and as a keyboard calls it. */
 export const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9'], CODES = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8', 'Digit9'];

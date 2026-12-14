@@ -1,0 +1,115 @@
+/* In touch mode the same spells use two readable, scrollable pages and native controls. */
+#book .touch-book { display: none; }
+.touch-mode #book > :not(.touch-book) { display: none; }
+.touch-mode #book.up { pointer-events: auto; }
+.touch-mode #book .touch-book {
+  --edge: #6a5138;
+  position: absolute;
+  inset: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+  margin-inline: auto;
+  max-width: 860px;
+  box-sizing: border-box;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 8px;
+  padding: 9px;
+  overflow: hidden;
+  color: #35261a;
+  background: rgba(17, 12, 34, .86);
+  box-shadow: 0 10px 32px #110910bf;
+  font-family: var(--ui-serif);
+  font-size: 15px;
+  line-height: 1.45;
+}
+#book .touch-book :is(h2, h3, h4, p) { margin: 0; }
+#book .touch-book-header, #book .touch-book-actions { display: flex; align-items: center; gap: 8px; }
+#book .touch-book-header { justify-content: space-between; padding-inline: 4px; color: #f4dca6; }
+#book .touch-book-header h2 { font-size: 22px; font-weight: 400; letter-spacing: .11em; }
+#book .touch-book button {
+  appearance: none;
+  margin: 0;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 4px 9px;
+  border: 1px solid rgba(241, 217, 164, .55);
+  border-radius: .45em;
+  background: transparent;
+  color: #f4dca6;
+  font: inherit;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+#book .touch-book button:active { border-color: #ffe2a0; }
+#book .touch-book button:focus-visible { outline: 2px solid currentColor; outline-offset: -3px; }
+#book .touch-book-actions button { flex: 1; }
+#book .touch-book-actions .touch-book-primary { border-color: #f1d9a4; color: #fff6dc; }
+#book .touch-book [hidden] { display: none; }
+#book .touch-book-pages {
+  display: grid;
+  grid-template-rows: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: 8px;
+  min-height: 0;
+}
+#book .touch-book-page {
+  min-width: 0;
+  position: relative;
+  overflow: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  padding: 5% 7%;
+  background: #ecdcb6 url('/book/book.webp') left top / 200% 100% no-repeat;
+  scrollbar-width: thin;
+  scrollbar-color: #a3764c transparent;
+}
+#book .touch-book-study { background-position: right top; }
+#book .touch-book-index h3 { font-size: 15px; margin-bottom: 7px; }
+#book .touch-book-index .touch-book-slot-hint { margin-bottom: 7px; color: #654b37; font-size: 13px; }
+#book .touch-book-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(66px, 1fr)); gap: 6px; }
+#book .touch-book button.touch-book-tile {
+  position: relative;
+  min-width: 0;
+  min-height: 66px;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 2px;
+  padding: 4px 1px;
+  font-size: 13px;
+  line-height: 1.15;
+  color: #35261a;
+  border-color: transparent;
+}
+#book .touch-book-tile:is(.selected, [aria-pressed='true']) {
+  background: rgba(106, 81, 56, .10);
+  border-color: var(--edge);
+}
+#book .touch-book-badge {
+  position: absolute;
+  top: 3px;
+  right: 4px;
+  min-width: 1.25em;
+  border-radius: 4px;
+  padding: 1px 2px;
+  background: #563923;
+  color: #fff0ce;
+  font-size: 11px;
+  line-height: 1.2;
+  text-align: center;
+}
+#book .touch-book .spell { position: relative; --s: 30px; width: var(--s); height: var(--s); pointer-events: none; }
+#book .touch-book-study-head { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+#book .touch-book-study-head h3 { font-size: 20px; line-height: 1.2; }
+#book .touch-book-study-head small { color: #654b37; }
+#book .touch-book-study-head .spell { --s: 38px; flex: 0 0 auto; }
+#book img.touch-book-drawing { position: static; float: right; width: min(36%, 145px); height: auto; margin: 0 0 .5em .55em; filter: none; }
+#book .touch-book-study h4 { font-size: 15px; margin-top: 6px; }
+#book .touch-book-study ol { margin: 0; padding-left: 1.7em; }
+#book .touch-book-study .touch-book-warning { margin-top: 8px; color: #7d2f1c; }
+@media (orientation: landscape) {
+  #book .touch-book-pages { grid-template: minmax(0, 1fr) / repeat(2, minmax(0, 1fr)); gap: 0; }
+}
+@media (max-height: 420px) {
+  .touch-mode #book .touch-book { padding: 6px; gap: 5px; }
+  #book .touch-book-header h2 { font-size: 19px; }
+  #book .touch-book-page { padding-block: 8px; }
+}

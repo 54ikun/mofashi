@@ -17,7 +17,7 @@ import { createAir, SUN } from './air.js';
 import { createWorld } from './meadow/world.js';
 import { createStaff } from './staff.js';
 import { createPage } from './page.js';
-import { CHOICES, GRADES, gradeNamed, qualityOf } from './quality.js';
+import { CHOICES, GRADES, gradeLabel, gradeNamed, qualityOf } from './quality.js';
 import { Walker } from './player.js';
 import { Input } from './input.js';
 import { createFx } from './fx.js';
@@ -71,12 +71,17 @@ import { createCleave } from './cleave.js';
 import { createGaze } from './gaze.js';
 import { createSmite } from './smite.js';
 import { createGiant } from './giant.js';
+import { createTouchControls } from './touch.js';
 
 const q = new URLSearchParams(location.search);
+const capture = q.has('capture'), testing = q.has('patch-test');
+// Normal play uses the phone HUD on all devices; a mouse stands in for one finger.
+const mobileOnly = !capture && !testing && !q.has('desktop-test');
+const touchRoot = document.getElementById('touch-controls');
+const touch = createTouchControls(touchRoot, { forced: mobileOnly || q.has('touch'), disabled: capture || testing });
 // (how much of the meadow this machine is given: quality.js)
 // (what Settings says of it, and what the game came to for itself last time, are read before anything is made)
-const grade = (() => { let kept = {}, found = null; try { kept = JSON.parse(localStorage.getItem('small-magic.settings') ?? '{}'); found = localStorage.getItem('small-magic.grade'); } catch { /* nothing kept */ } return qualityOf(q, kept.quality ?? 'auto', found); })();
-const capture = q.has('capture'), testing = q.has('patch-test');
+const grade = (() => { let kept = {}, found = null; try { kept = JSON.parse(localStorage.getItem('small-magic.settings') ?? '{}'); found = localStorage.getItem('small-magic.grade'); } catch { /* nothing kept */ } return qualityOf(q, kept.quality ?? 'auto', touch.enabled ? 'low' : found); })();
 // ?dev: what is there for making the game, kept from players: the rule sets (a Rules page, the keys 5 to 0 and their name
 // under the round), the rival calmed or stilled with T, and Settings' menu sounds and looking about.
 const dev = q.has('dev');
@@ -105,7 +110,7 @@ const say = (text) => { told = Math.min(0.95, told + 0.1); if (loading) loading.
 const turn = () => new Promise((resolve) => setTimeout(resolve, 0));
 // If making the game fails, they are told so, and are not left looking at a circle that will never close.
 let ready = false;
-const failed = (e) => { if (ready || !loading?.isConnected) return; loading.textContent = 'Could not start: reload the page'; loading.classList.add('failed'); console.error('loading failed:', e?.reason ?? e?.error ?? e?.message ?? e); };
+const failed = (e) => { if (ready || !loading?.isConnected) return; loading.textContent = '启动失败，请刷新页面'; loading.classList.add('failed'); console.error('loading failed:', e?.reason ?? e?.error ?? e?.message ?? e); };
 addEventListener('error', failed);
 addEventListener('unhandledrejection', failed);
 
@@ -119,7 +124,7 @@ renderer.autoClear = false;
   const gl = renderer.getContext(), named = gl.getExtension('WEBGL_debug_renderer_info');
   const card = named ? String(gl.getParameter(named.UNMASKED_RENDERER_WEBGL)) : '';
   if (!capture && !q.has('slow') && /swiftshader|llvmpipe|softpipe|software|basic render/i.test(card)) {
-    if (loading) { loading.textContent = 'Turn on hardware acceleration in your browser'; loading.classList.add('failed'); }
+    if (loading) { loading.textContent = '请在浏览器设置中开启硬件加速'; loading.classList.add('failed'); }
     console.warn('drawn on the processor:', card);
     await new Promise(() => {});
   }
@@ -151,7 +156,7 @@ fitting.push(() => { camera.aspect = innerWidth / innerHeight; camera.updateProj
 if (q.has('marks')) { world.mark(-5, 27, 4.5, 0, 1); world.mark(5.5, 26, 4.5, 1, 1); }
 lap('world');
 
-say('Taking up the staff');
+say('拿起法杖');
 await turn();
 const walker = new Walker(world);
 const staff = q.has('nostaff') ? null : createStaff({ air, atlas: world.atlas });
@@ -162,7 +167,7 @@ const wizards = q.has('nowizard') ? null : await loadWizard({ air, world, scene 
 // (no wizard in this copy: then there is no duel, and it is the sandbox whole, with its spells and its buildings)
 if (duelling && !wizards) {
   duelling = false;
-  lack('No duel here: the wizard is not in this copy (MISSING_ASSETS.md says how to get him)');
+  lack('当前版本缺少巫师模型，只能游玩沙盒。获取方法见 MISSING_ASSETS.md');
   console.info('Duel: none, since public/people/wizard.glb is not here. MISSING_ASSETS.md in the repo says what he is and how to get him. The sandbox plays as it is.');
 }
 // (against the boss there is no other wizard: only you and him. With &versus there is, for he is the fight's dummy)
@@ -179,7 +184,7 @@ if (staff) {
   // (seen from behind, a spell leaves the staff he holds, not the one before the eye)
   staff.tip = (eye, out) => (third && me ? me.held.heart(out) : tip0(eye, out));
 }
-const input = new Input(renderer.domElement, { pads: !capture && !testing && !q.has('nopad') });
+const input = new Input(renderer.domElement, { desktop: !mobileOnly, pads: !mobileOnly && !capture && !testing && !q.has('nopad') });
 const post = createPage(renderer, grade.samples);
 /** The measure of quality is changed, now: by Settings, or by the game finding its frames long. */
 function regrade(name) {
@@ -215,6 +220,11 @@ function costNow() {
 }
 function findGrade(least = false) {
   if (!grade.auto || capture || testing || document.visibilityState !== 'visible') return false;
+  // Skip the desktop shadow maps and synchronous frame probes on phones.
+  if (touch.enabled) {
+    regrade(least || bare ? 'lowest' : 'low');
+    return true;
+  }
   // (always from the most: what was kept from an earlier visit is only what is drawn until this has been done)
   regrade(GRADES[0]);
   // (the least of them is only looked for where it is asked: by the boss fight, before its buildings are made)
@@ -234,7 +244,7 @@ function sayGrade(now) {
   if (!gradeNote.at) {
     if (!begun || capture || testing) return;
     if (!grade.auto || grade.name === GRADES[0]) { gradeNote.done = true; return; }
-    gradeNote.at = now; gradeNote.el.textContent = `Quality: ${grade.name} · change in Settings`; gradeNote.el.hidden = false;
+    gradeNote.at = now; gradeNote.el.textContent = `画质：${gradeLabel(grade.name)} · 可在设置中更改`; gradeNote.el.hidden = false;
     requestAnimationFrame(() => gradeNote.el.classList.add('on'));
   } else if (now - gradeNote.at > 5200) { gradeNote.el.hidden = true; gradeNote.done = true; }
   else if (now - gradeNote.at > 4000) gradeNote.el.classList.remove('on');
@@ -274,7 +284,7 @@ const fx = createFx(air);
 scene.add(fx.group);
 // things to break: what is built in the meadow, standing on Patch's destruction physics. Where there is no WebGPU, none.
 // (They are raised before the fire is made: nothing grows through their paving, so nothing burns there.)
-say('Raising the walls');
+say('正在建造村庄');
 await turn();
 // (the boss fight, on a machine with little to spare, has none: what he and the spells do to them is the most it is
 // asked for there. Whether is found now, with the meadow as it stands seen from where they will begin.)
@@ -283,7 +293,7 @@ bare = q.has('boss') && !grade.buildings;
 const ruin = q.has('noruin') || duelling || bare ? null : await createRuin({ air, meadow: world, scene, fx, say, turn, slowCard: Number(q.get('slowcard')) || 1, share0: grade.name.startsWith('low') ? 0.6 : grade.name === 'medium' ? 1 : 2, rung0: grade.name.startsWith('low') ? 1 : 0 }).catch((e) => { console.warn('no buildings:', e); return null; });
 if (ruin) world.blockers = (f) => { ruin.block(f); world.capBlock?.(f); };
 // (no WebGPU, or it failed: the meadow and the spells are all there, the buildings are not, and they are told why)
-else if (!q.has('noruin') && !duelling) lack('No buildings here: this browser has no WebGPU');
+else if (!q.has('noruin') && !duelling) lack('当前浏览器不支持 WebGPU，无法加载可破坏建筑');
 lap('ruin');
 const flames = createFlames(air);
 scene.add(flames.mesh);
@@ -324,9 +334,9 @@ fitting.push(() => time.resize(innerHeight * renderer.getPixelRatio()));
 // (the Cleave draws its stroke in the scene and runs its own instant; its sounds go to the sound, which is made further down)
 const cutTip = document.getElementById('cut-tip'), diveTip = document.getElementById('dive-tip');
 // (what it says: how the Cleave is drawn; or, while the Shrine waits, how it is told which of its two)
-let cutSay = 'Drag to cut', cutSayMore = 'Tap to cut', domainSay = '1 Slow &middot; 2 Fast', againSay = '<span class="pb pill">Space</span><span>Try again</span>';
+let cutSay = '拖动画出斩击', cutSayMore = '点击斩击', domainSay = '1 慢速 &middot; 2 快速', againSay = '<span class="pb pill">空格</span><span>再试一次</span>';
 // (Nadir's: what to do with the button, at each part of it)
-let diveSay = { hold: 'Keep holding', 'let go': 'Look to aim &middot; let go to dive', again: 'Look to aim &middot; click to dive' };
+let diveSay = { hold: '继续按住', 'let go': '转动视角瞄准 &middot; 松开俯冲', again: '转动视角瞄准 &middot; 点击俯冲' };
 const giant = staff && !duelling && COLOSSUS ? createGiant({ air, world, ruin, fx, scene, wizards, heard: (what, o) => sound?.cue(what, o) }) : null;
 const cleave = staff && !duelling ? createCleave({ air, world, ruin, fx, scene, camera, heard: (what, o) => sound?.cue(what, o) }) : null;
 // (the Gaze: a pair of eyes over a place, and the weight they lay on it. Its beats are heard as blasts of its own, where they are there: music.js)
@@ -358,9 +368,9 @@ const onBar = (bar) => { spellsBar.set(bar); book?.set(bar); if (keptBar) try { 
 // its own, not the spells' (`own`).
 let bookSounds = 'paper', book = null, wheelHeld = false;
 // (the keys spells are on, as they are said in a line; and the key one spell is on now, or its name if it is on none)
-const keysSaid = () => { const n = spells?.bar.length ?? 0; return n > 11 ? '1 to 0, - and =' : n > 10 ? '1 to 0 and -' : n > 9 ? '1 to 0' : `1 to ${n}`; };
+const keysSaid = () => { const n = spells?.bar.length ?? 0; return n > 11 ? '1–0、- 和 =' : n > 10 ? '1–0 和 -' : n > 9 ? '1–0' : `1–${n}`; };
 const hasSpell = (key) => SPELLS.some((sp) => sp.key === key);
-const keyOf = (key) => { const i = SPELLS.findIndex((s) => s.key === key), slot = spells?.bar.indexOf(i) ?? -1; return slot >= 0 ? KEYS[slot] : SPELLS[i]?.name ?? ''; };
+const keyOf = (key) => { const i = SPELLS.findIndex((s) => s.key === key), slot = spells?.bar.indexOf(i) ?? -1; return slot >= 0 ? KEYS[slot] : SPELLS[i]?.displayName ?? ''; };
 const descent = nadir && !testing && !q.has('nosound') && !q.has('nomusic') ? createDescent({ ctx: () => sound?.ctx }) : null;
 // (in a fight the Cleave stops nothing, is drawn at once and for half a second at the least, and is quick; and the rival has one of his own)
 if (q.has('versus') && cleave) cleave.fight = { least: 0.5, pace: 2.5 };
@@ -373,7 +383,7 @@ const ward = q.has('versus') && staff && !duelling ? createWard({ scene, camera,
 const constellation = staff && !duelling ? createConstellation({ scene, camera, world, ruin, fx, heard: (what, o) => sound?.cue(what, o) }) : null;
 // (the fight with the boss: Vermilion, pmar's small red shot: vermilion.js)
 const vermilion = !q.has('versus') && staff && !duelling ? createVermilion({ air, world, fx, ruin, scene, heard: (what, o) => sound?.cue(what, o) }) : null;
-const spells = staff && !duelling ? createSpells({ world, air, fx, fire, staff, beam, ruin, blast, hole, twister, time, cleave, giant, gather, zenith, nadir, doom, domain, gaze, smite, ward, constellation: constellation, earth, vermilion, camera, walker, dom: renderer.domElement, carried, only: q.has('versus') || (q.has('hands') && !q.has('boss')), onBar, own: () => !book?.shown, onSelect: (i) => { spellsBar.select(i); book?.show(i); if (SPELLS[i]?.key === 'gather') hymn?.ready(); if (SPELLS[i]?.key === 'domain') chant?.ready(); if (SPELLS[i]?.key === 'zenith') anthem?.ready(); if (SPELLS[i]?.key === 'nadir') descent?.ready(); if (SPELLS[i]?.key === 'doom') dirge?.ready(); if (SPELLS[i]?.key === 'gaze') gazeBeats?.ready(); } }) : null;
+const spells = staff && !duelling ? createSpells({ world, air, fx, fire, staff, beam, ruin, blast, hole, twister, time, cleave, giant, gather, zenith, nadir, doom, domain, gaze, smite, ward, constellation: constellation, earth, vermilion, camera, walker, dom: mobileOnly ? null : renderer.domElement, carried, only: q.has('versus') || (q.has('hands') && !q.has('boss')), onBar, own: () => !book?.shown, onSelect: (i) => { spellsBar.select(i); book?.show(i); if (SPELLS[i]?.key === 'gather') hymn?.ready(); if (SPELLS[i]?.key === 'domain') chant?.ready(); if (SPELLS[i]?.key === 'zenith') anthem?.ready(); if (SPELLS[i]?.key === 'nadir') descent?.ready(); if (SPELLS[i]?.key === 'doom') dirge?.ready(); if (SPELLS[i]?.key === 'gaze') gazeBeats?.ready(); } }) : null;
 // The sandbox's Constellation and Vermilion are aimed: neither goes after the wizard who rehearses. Each that passes
 // through him is a blow to him (wizard.js, rehearse).
 if (drill && (constellation || vermilion)) {
@@ -392,12 +402,17 @@ if (drill && (constellation || vermilion)) {
     vermilion.impact = (p, onHim) => { if (onHim) drill.hit(1); };
   }
 }
-if (spells) { spellsBar.set(spells.bar); book = createBook({ box: document.getElementById('book'), spells: SPELLS, bar: spells.bar, keys: KEYS, per: Number(q.get('leaf')) || undefined, runes: world.atlas?.image, tie: (slot, i) => spells.carry(slot, i), heard: (what) => sound?.cue('menu', { what: what === 'open' ? 'move' : what, set: bookSounds }) }); }
+if (spells) { spellsBar.set(spells.bar); book = createBook({ box: document.getElementById('book'), spells: SPELLS, bar: spells.bar, keys: KEYS, per: Number(q.get('leaf')) || undefined, runes: world.atlas?.image, tie: (slot, i) => spells.carry(slot, i), onTouchSelect: (i) => takeUp(i), heard: (what) => sound?.cue('menu', { what: what === 'open' ? 'move' : what, set: bookSounds }) }); }
 spellsBar.select(spells?.selected ?? 0);
 // (?hand=nadir: that spell is in hand from the start, on the key of what was there. For trying one out; not for players.)
 { const i = SPELLS.findIndex((s) => s.key === q.get('hand')); if (spells && i >= 0) spells.select(i); }
 // (what the book gives back is taken up, if it is not in hand already: -1 is nothing chosen)
 const takeUp = (i) => { if (spells && i >= 0 && i !== spells.selected) spells.select(i); };
+document.getElementById('spells')?.addEventListener('click', (event) => {
+  const slot = event.target.closest?.('[data-spell-slot]')?.dataset.spellSlot;
+  if (slot == null || !touch.enabled || !begun || paused || deaf || hands || book?.shown) return;
+  if (domain?.phase !== 'choose') takeUp(spells?.bar[Number(slot)] ?? -1);
+});
 fitting.push(() => post.resize());
 fitting.push(() => book?.resize());
 lap('staff');
@@ -408,8 +423,8 @@ lap('staff');
 let onQuiet = null, afterMusic = null, afterOn = false, afterWas = null;
 const sound = q.has('nosound') || (capture && !q.get('sound')) ? null : (() => { try { return createSound({ offline: capture ? Number(q.get('sound')) : 0 }); } catch (e) { console.warn('no sound:', e); return null; } })();
 if (sound && !capture) {
-  for (const what of ['pointerdown', 'keydown']) addEventListener(what, () => sound.wake());
-  addEventListener('keydown', (e) => { if (e.code === 'KeyM') { sound.quiet = !sound.quiet; onQuiet?.(sound.quiet); } });
+  addEventListener('pointerdown', () => sound.wake());
+  if (!mobileOnly) addEventListener('keydown', (e) => { sound.wake(); if (e.code === 'KeyM') { sound.quiet = !sound.quiet; onQuiet?.(sound.quiet); } });
 }
 
 if (sound && spells) spells.hear = (what, o) => sound.cue(what, o);
@@ -418,7 +433,7 @@ if (sound && spells) spells.hear = (what, o) => sound.cue(what, o);
 // (the Cleave's other button in a fight: flying slashes, pmar's; the rival throws them too)
 const slashes = q.has('versus') && spells && cleave ? createSlashes({ scene, ruin, world, fx, heard: (what, o) => sound?.cue(what, o) }) : null;
 if (slashes) spells.slashes = slashes;
-const versus = q.has('versus') && spells && other ? createVersus({ world, fx, scene, camera, walker, spells, ruin, other, ward, cleave, foeCleave, constellation, blast, zenith, heard: (what, o) => sound?.cue(what, o), skill: q.has('bot') ? Math.min(1, Math.max(0, Number(q.get('bot')))) : 1, mode: q.get('mode') ?? 'fight', pads: !testing && !q.has('nopad') && !q.has('boss'), slashes, earth, restore: () => resetMeadow(true) }) : null;
+const versus = q.has('versus') && spells && other ? createVersus({ world, fx, scene, camera, walker, spells, ruin, other, ward, cleave, foeCleave, constellation, blast, zenith, heard: (what, o) => sound?.cue(what, o), skill: q.has('bot') ? Math.min(1, Math.max(0, Number(q.get('bot')))) : 1, mode: q.get('mode') ?? 'fight', pads: input.pads && !q.has('boss'), slashes, earth, restore: () => resetMeadow(true) }) : null;
 // (another player to fight, where the game is played on Patch: versus-net.js)
 const versusNet = versus && !testing && !capture ? createVersusNet({ versus }) : null;
 // The boss (?sandbox&boss): the Titan, in the sandbox as it is played, every spell and the book (titan.js). He
@@ -435,7 +450,7 @@ if (titan) { const s0 = world.start, far = Number(q.get('far') ?? 52); titan.pla
 // they reach him he is lit for a moment. In a fight they are the rival's to be told about: versus.js.)
 // What your spells take from him (a first guess at each), and how much life he has. (`shrine`: each great Cleave of
 // the Shrine's, of which a dozen or so reach him. 4 December: the bolts halved, the Cleave 50 to 20, the Shrine's 50 to 10; the Spear takes 5 to 25 as it goes into him, and the sky's answer 10 to 40 where it was 15 to 60.)
-const BOSS = { name: 'Hyperion', kicker: 'The Sun That Walks', health: 1000, shot: 2, great: 45, pillar: 12, vermilion: 4, cleave: 20, shrine: 20, blast: [90, 30, 16], sun: [70, 14, 220], gaze: [10, 20], gazeSlows: 0.55, inNova: 0.5, spear: [10, 40], spearIn: [5, 25] };
+const BOSS = { name: '许珀里翁', kicker: '行走的太阳', health: 1000, shot: 2, great: 45, pillar: 12, vermilion: 4, cleave: 20, shrine: 20, blast: [90, 30, 16], sun: [70, 14, 220], gaze: [10, 20], gazeSlows: 0.55, inNova: 0.5, spear: [10, 40], spearIn: [5, 25] };
 // (your life is the fight's: the spells you carry are in its sockets, each with the key it is on; a spell waits as the sandbox has it wait)
 // (against him the dash is not endless: so many to spend, and all of them had back in so long, but only with your feet on the ground)
 // (most: how many dashes a full bar is; fill: seconds for the whole bar to come back, on the ground; air: the same, in the air; rest: seconds after a dash before any does)
@@ -616,15 +631,45 @@ if (versus && zenith) zenith.onFreed = (w) => { if (w === walker) { hop.way = [0
 // (against the boss too: thrown, you are let go where you hang and glide from there, free to move, dash and cast)
 if (titanFight && zenith && !versus) { zenith.frees = true; zenith.onFreed = (w) => { if (w === walker) { hop.way = [0, 0]; hop.up = 0; hop.glide = GLIDE; walker.hang = false; } }; }
 // The duel: you and the other wizard, by the same rules.
-const duel = duelling && me && other ? createDuel({ world, air, fx, scene, camera, walker, staff, me, other, sound, dom: capture ? null : renderer.domElement, view: () => third, skill: q.has('bot') ? Math.min(1, Math.max(0, Number(q.get('bot')))) : 0.2, calm: q.has('calm') || testing, asleep: q.has('asleep'), dev, set: q.get('rules') ?? 'duel' }) : null;
+const duel = duelling && me && other ? createDuel({ world, air, fx, scene, camera, walker, staff, me, other, sound, dom: mobileOnly || capture ? null : renderer.domElement, view: () => third, skill: q.has('bot') ? Math.min(1, Math.max(0, Number(q.get('bot')))) : 0.2, calm: q.has('calm') || testing, asleep: q.has('asleep'), dev, set: q.get('rules') ?? 'duel' }) : null;
 // Another player to fight, where the game is played on Patch (net.js); what the page does about it is said further down.
 let onNet = null;
 const net = duel ? createNet({ duel, onChange: (s) => onNet?.(s) }) : null;
-if (duel) { document.getElementById('spells').hidden = true; const h = document.getElementById('hint'); if (h) h.innerHTML = `WASD move &middot; Space jumps, again in the air &middot; Shift dashes, upward with Space<br>Left button throws fire, hold for more &middot; Right button wards &middot; F raises a wall &middot; Q or the wheel sets an explosion &middot; hold E for frost${dev ? ' &middot; T calms or stills the rival' : ''} &middot; V changes the view &middot; P pauses &middot; H hides this${dev ? '<br>5 6 7 8 9 0 change the rules' : ''}`; }
+if (duel) { document.getElementById('spells').hidden = true; const h = document.getElementById('hint'); if (h) h.innerHTML = `WASD 移动 &middot; 空格跳跃，空中可再跳一次 &middot; Shift 冲刺，同时按空格向上冲刺<br>左键点按放闪电、长按蓄火 &middot; 右键护盾 &middot; F 石墙 &middot; Q 或按下滚轮引爆 &middot; 长按 E 释放冰霜${dev ? ' &middot; T 切换对手状态' : ''} &middot; V 切换视角 &middot; P 暂停 &middot; H 隐藏提示${dev ? '<br>5 6 7 8 9 0 切换规则' : ''}`; }
 
 // The one clock. Everything that moves is a function of it; `pace` is how fast it runs (1 as a rule).
 const clock = { pace: 1 };
 let padCast = false;
+let touchPause = null, touchLook = 1;
+const touchButton = (action) => touchRoot?.querySelector(`[data-touch="${action}"]`);
+const touchCast = touchButton('cast');
+const touchView = touchButton('view');
+const touchReset = touchButton('reset');
+const touchBook = touchButton('book');
+const touchDown = touchButton('down');
+let shownArt, shownCharge = -1;
+function paintCast(art, colour, charge, label) {
+  if (!touch.enabled || !touchCast || hands) return;
+  if (art !== shownArt) {
+    shownArt = art;
+    touchCast.style.setProperty('--art', `url("${new URL(`ui/${art}.webp`, document.baseURI)}")`);
+    touchCast.style.setProperty('--glow', colour);
+    touchCast.setAttribute('aria-label', label);
+    touchCast.title = label;
+    touchCast.dataset.art = art;
+  }
+  const level = Math.round(Math.min(1, Math.max(0, charge)) * 100);
+  if (level !== shownCharge) {
+    shownCharge = level;
+    touchCast.style.setProperty('--fill', `${level}%`);
+  }
+}
+if (touchView) touchView.hidden = !me;
+if (touchReset) touchReset.hidden = !spells || Boolean(titan && !dev);
+if (touchBook) touchBook.hidden = !book;
+function touchAvailable() {
+  return begun && !paused && !deaf && !book?.shown;
+}
 const stared = { base: null, rise: 0, view: null }, gazeFocus = new THREE.Vector3(), smiteTip = new THREE.Vector3(), smiteGrip = new THREE.Vector3();
 let free = null;
 let shaking = 0;
@@ -668,7 +713,7 @@ function resetMeadow(asked = false) {
 const WON = { time: 12, ask: 15, kept: 'small-magic.boss.sun' };
 /** Where the best time at a level is kept (the hardest's is where the only one was, for it was won in that fight). */
 const keptAt = (l) => WON.kept + (l === 'hard' ? '' : `.${l}`);
-let fought = 0, wonIn = -1, wonSay = '', wonAsk = '<span class="pb pill">R</span><span>Fight again</span><i></i><span class="pb pill">Esc</span><span>Leave</span>';
+let fought = 0, wonIn = -1, wonSay = '', wonAsk = '<span class="pb pill">R</span><span>再战一场</span><i></i><span class="pb pill">Esc</span><span>离开</span>';
 const clockOf = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
 /** The meadow is asked for again: over a beaten boss, that is the fight again; while he stands it is not to be had (but with ?dev). */
 function askReset() { if (bossHud && bossHud.boss <= 0) { if (fell.going < 0) fell.going = 0; } else if (!bossHud || dev) resetMeadow(); }
@@ -863,12 +908,49 @@ function tick(dt) {
   air.uniforms.uNow.value += dt * pace - dt * back;
   input.airborne = !walker.grounded && Boolean(spells) && !duel && !versus;
   const inp = input.read(dt);
+  touch.setActive(touchAvailable());
+  if (touch.enabled && touchRoot) {
+    const mode = duel ? 'duel' : hands ? 'hands' : 'spells';
+    if (touchRoot.dataset.mode !== mode) {
+      touchRoot.dataset.mode = mode;
+      if (touchBook) {
+        touchBook.textContent = hands ? '说明' : '魔法书';
+        touchBook.setAttribute('aria-label', hands ? '操作说明' : '魔法书');
+      }
+    }
+    touchRoot.toggleAttribute('data-choice', domain?.phase === 'choose' && !titanFight);
+    touchRoot.toggleAttribute('data-cancel', Boolean(cleave?.locked || spells?.spotting));
+    if (touchDown) touchDown.hidden = Boolean(duel || walker.grounded);
+  }
+  const fingers = input.override ? null : touch.read();
+  if (fingers) {
+    const { x, y, dx, dy, held, hits, interrupted } = fingers;
+    const hit = (action) => hits.has(action), down = (action) => held.has(action);
+    const cast = down('cast') || hit('cast');
+    if (x || y) { inp.move.x = x; inp.move.y = y; inp.walk = false; }
+    // Use logical pixels, with more leverage in short landscape screens. Ignore resize/cancel deltas.
+    const scale = 1.75 / Math.max(240, Math.min(innerWidth, innerHeight));
+    inp.look.x += dx * scale * touchLook;
+    inp.look.y += dy * scale * touchLook;
+    inp.jump ||= hit('jump'); inp.jumpHeld ||= down('jump') || hit('jump');
+    inp.dash ||= hit('dash'); inp.sprint ||= !duel && down('dash');
+    inp.drop ||= hit('down'); inp.strafe ||= down('cancel') || hit('cancel');
+    inp.view ||= hit('view'); inp.bookHit ||= hit('book');
+    inp.reset ||= hit('reset');
+    if (hit('pause')) touchPause?.();
+    if (duel && (hits.size || held.size)) inp.duel = { fire: cast, ward: down('ward') || hit('ward'), frost: down('frost') || hit('frost'), wall: hit('wall'), blast: hit('blast'), dash: hit('dash') };
+    if (!duel && !hands && spells) {
+      if (interrupted && padCast) { spells.broken(0.15); padCast = false; }
+      if (cast || inp.device !== 'pad') inp.cast = cast;
+      if (hit('slow') || hit('fast')) inp.pick = hit('fast') ? 1 : -1;
+    }
+  }
   hands?.update(dt);
   if (hands) handsSaid('still');
   // (Hands: no spell is chosen but by what the hand does)
   // (cast by hand: the pad's trigger casts nothing, and the book of spells stays shut)
   if (hands) { if (inp.bookHit && handsControls) setTimeout(handsControls, 0); inp.spell = 0; inp.cast = null; inp.book = inp.bookHit = false; }
-  if (deaf) { inp.move.x = inp.move.y = 0; inp.look.x = inp.look.y = 0; inp.jump = inp.jumpHeld = false; inp.sprint = false; inp.cast = null; inp.spell = 0; inp.zoom = 0; inp.duel = null; inp.view = false; inp.book = inp.bookHit = false; }
+  if (deaf) { inp.move.x = inp.move.y = 0; inp.look.x = inp.look.y = 0; inp.jump = inp.jumpHeld = false; inp.sprint = false; inp.cast = null; inp.spell = 0; inp.zoom = 0; inp.duel = null; inp.view = false; inp.book = inp.bookHit = false; if (fingers) inp.dash = inp.drop = inp.strafe = inp.reset = false; }
   if (inp.view && me) third = !third;
   duel?.shape(inp);
   // (the book of spells: while it is up the mouse moves its point of light and the view holds still, and nothing is
@@ -876,6 +958,7 @@ function tick(dt) {
   if (book && spells) {
     const kept = Boolean(cleave?.locked || giant?.locked || (zenith?.locked && versus?.fight.sunBy() !== 'foe') || nadir?.locked || doom?.locked), up = book.shown;
     takeUp(book.hold(false, Boolean(inp.bookHit) && !kept, spells.selected, dt));
+    if (!up && book.shown && fingers) { touch.setActive(false); spells.release(true); padCast = false; }
     // (its wheel of keys: held up by the right button of the mouse)
     if (!book.shown) wheelHeld = false;
     takeUp(book.wheel(wheelHeld));
@@ -885,7 +968,7 @@ function tick(dt) {
     // (The frame it is put away in is the book's still: nothing is jumped, dashed or cast by what put it away. And
     // a button of a pad still down then is nothing until it has been let go.)
     if (up && !book.shown) { inp.jump = false; inp.dash = false; if (inp.cast !== null) inp.cast = false; if (inp.ok || inp.back || inp.alt) input.hush = true; }
-    if (book.steer(inp.mouse?.x ?? 0, inp.mouse?.y ?? 0, null, dt)) { inp.look.x = 0; inp.look.y = 0; inp.jump = false; inp.dash = false; inp.strafe = false; inp.spell = 0; inp.zoom = 0; if (inp.cast !== null) { inp.cast = false; inp.move.x = 0; inp.move.y = 0; } spells.release(); }
+    if (book.steer(inp.mouse?.x ?? 0, inp.mouse?.y ?? 0, null, dt)) { inp.look.x = 0; inp.look.y = 0; inp.jump = false; inp.dash = false; inp.strafe = false; inp.spell = 0; inp.zoom = 0; if (inp.cast !== null || touch.enabled) { inp.cast = false; inp.move.x = 0; inp.move.y = 0; inp.jumpHeld = inp.drop = inp.sprint = false; } spells.release(); }
     book.update(dt);
   }
   if (inp.cast !== null && spells) { if (inp.cast !== padCast) { padCast = inp.cast; if (padCast) spells.press(); else spells.release(); } if (inp.pick && domain?.phase === 'choose') domain.choose(inp.pick < 0 ? 0 : 1); if (inp.spell) { if (domain?.phase === 'choose') domain.choose(inp.spell < 0 ? 0 : 1); else spells.step(inp.spell); } }
@@ -932,7 +1015,7 @@ function tick(dt) {
       try { best = Number(localStorage.getItem(keptAt(level)) ?? NaN); } catch { /* nothing kept */ }
       const fair = !q.has('life') && !bossHud.practice, better = !(best > 0) || wonIn < best;
       if (fair && better) try { localStorage.setItem(keptAt(level), wonIn.toFixed(1)); } catch { /* nowhere to keep it */ }
-      wonSay = clockOf(wonIn) + (best > 0 ? `<small>${better ? 'New best' : `Best ${clockOf(best)}`}</small>` : '');
+      wonSay = clockOf(wonIn) + (best > 0 ? `<small>${better ? '新纪录' : `最佳用时 ${clockOf(best)}`}</small>` : '');
     }
   }
   const wonT = bossHud && bossHud.boss <= 0 && fell.going < 0 ? titanFight?.ending ?? -1 : -1;
@@ -1130,7 +1213,18 @@ function tick(dt) {
   if (doom) dirge?.drive(doom, sound ? sound.quiet : true, dt);
   // (the rim of the spell in hand fills as it is gathered, and stands full while it is poured or held open)
   if (hands && spells) spellsBar.select(hands.showing ? spells.selected : -1);
-  if (spells) { const c = spells.cast; spellsBar.charge(time.phase !== 'idle' ? time.left : c.holding ? c.charge : blast.charge > 0 ? blast.charge : cleave?.charge > 0 ? cleave.charge : gaze?.busy ? gaze.strength : smite?.heat > 0 ? smite.heat : giant?.charge > 0 ? giant.charge : domain?.charge > 0 ? domain.charge : doom?.heat > 0 ? doom.heat : zenith?.heat > 0 ? zenith.heat : nadir?.heat > 0 ? nadir.heat : gather?.heat > 0 ? gather.heat : c.pour || hole.phase === 'open' || twister.phase === 'gather' || twister.phase === 'live' ? 1 : 0); }
+  if (spells) {
+    const c = spells.cast, power = time.phase !== 'idle' ? time.left : c.holding ? c.charge : blast.charge > 0 ? blast.charge : cleave?.charge > 0 ? cleave.charge : gaze?.busy ? gaze.strength : smite?.heat > 0 ? smite.heat : giant?.charge > 0 ? giant.charge : domain?.charge > 0 ? domain.charge : doom?.heat > 0 ? doom.heat : zenith?.heat > 0 ? zenith.heat : nadir?.heat > 0 ? nadir.heat : gather?.heat > 0 ? gather.heat : c.pour || hole.phase === 'open' || twister.phase === 'gather' || twister.phase === 'live' ? 1 : 0;
+    spellsBar.charge(power);
+    if (touch.enabled) {
+      const s = SPELLS[spells.selected];
+      paintCast(s.art, s.colour, power, `施法：${s.displayName}`);
+    }
+  } else if (duel && touch.enabled) {
+    const fire = duel.rules.fire, charging = duel.you.hold >= fire.free;
+    paintCast(charging ? '1' : 'lightning', charging ? '#ff983e' : '#91dbff',
+      (duel.you.hold - fire.free) / fire.full, '点按闪电，长按蓄火');
+  }
   // (the day goes dark red for a blast being gathered, and violet for a singularity)
   // (and the grey of a storm for a whirlwind)
   // (and the cold silver of stopped time, gold while it is wound back)
@@ -1250,7 +1344,7 @@ const lab = window.lab = {
 };
 void head;
 
-say('Letting the light in');
+say('正在为草甸点亮晨光');
 await turn();
 if (!capture) await post.compile(scene, camera, staff);
 lap('shaders');
@@ -1298,7 +1392,7 @@ for (let i = 0; i < (capture ? 3 : 6); i++) {
   const t = performance.now();
   if (i > 0) warmMagic();
   tick(1 / 60);
-  if (!capture) { await gpuDone(); say('Letting the light in'); await turn(); }
+  if (!capture) { await gpuDone(); say('正在为草甸点亮晨光'); await turn(); }
   timings.warm.push(Math.round(performance.now() - t));
 }
 world.warm?.(false);
@@ -1328,7 +1422,9 @@ if (!capture) {
   // Start. Never while Patch tests it: its window cannot hold the mouse.
   const pauseEl = document.getElementById('pause'), resume = document.getElementById('resume'), begin = document.getElementById('begin');
   const dom = renderer.domElement;
-  let byPad = false, locked = false, device = 'keys';
+  input.lockable = !touch.enabled;
+  const grabMouse = () => { if (!touch.enabled && !testing) dom.requestPointerLock?.()?.catch?.(() => {}); };
+  let byPad = false, locked = false, device = touch.enabled ? 'touch' : 'keys';
   // what they are told follows what they last used: a pad left plugged in changes nothing for someone on the keys
   // (and a pad is shown as the kind it is: a PlayStation pad's shapes, or another's letters; `SET.pad` can say which)
   let padKind = 'xbox';
@@ -1336,38 +1432,54 @@ if (!capture) {
   const G = (b) => glyph(kind(), b), dot = ' &middot; ';
   // (cast by hand, the line of controls has no casting, no changing of spells and no book in it)
   const handsTold = q.has('hands') && !duel;
-  const keysTold = handsTold ? `WASD move${dot}Shift dashes, hold to sprint${dot}Space jump${dot}Your hand casts<br>P pauses${dot}H hides this` : hint.innerHTML;
+  const keysTold = handsTold ? `WASD 移动${dot}Shift 冲刺，长按疾跑${dot}空格跳跃${dot}用手势施法<br>P 暂停${dot}H 隐藏提示` : hint.innerHTML;
   if (handsTold) hint.innerHTML = keysTold;
   const padTold = () => (handsTold
-    ? `${G('ls')} moves${dot}${G('rs')} looks${dot}your hand casts<br>${G('south')} jumps${dot}${G('east')} dashes${dot}press ${G('l3')} to sprint, or in the air to drop${dot}${G('start')} pauses`
+    ? `${G('ls')} 移动${dot}${G('rs')} 转动视角${dot}用手势施法<br>${G('south')} 跳跃${dot}${G('east')} 冲刺${dot}按下 ${G('l3')} 疾跑，空中则下坠${dot}${G('start')} 暂停`
     : duel
-    ? `${G('ls')} moves${dot}${G('rs')} aims${dot}${G('south')} jumps, again in the air${dot}${G('r2')} dashes, upward with ${G('south')}<br>${G('r1')} tapped is lightning, held is fire${dot}${G('l2')} wards${dot}${G('west')} raises a wall${dot}${G('north')} sets an explosion${dot}hold ${G('l1')} for frost<br>${G('r3')} changes the view${dot}${G('start')} pauses`
-    : `${G('ls')} moves${dot}${G('rs')} looks${dot}${G('r2')} casts, hold for more${dot}${G('l1')} ${G('r1')} change spell${dot}${G('book')} opens the book of spells<br>${G('south')} jumps${titan ? ', and in the air dashes up' : ''}${dot}${G('east')} dashes${dot}press ${G('l3')} to sprint, or in the air to drop${dot}${G('r3')} changes the view${dot}${G('start')} pauses`);
+    ? `${G('ls')} 移动${dot}${G('rs')} 瞄准${dot}${G('south')} 跳跃，空中可再跳一次${dot}${G('r2')} 冲刺，配合 ${G('south')} 向上冲刺<br>${G('r1')} 点按放闪电、长按蓄火${dot}${G('l2')} 护盾${dot}${G('west')} 石墙${dot}${G('north')} 引爆${dot}长按 ${G('l1')} 释放冰霜<br>${G('r3')} 切换视角${dot}${G('start')} 暂停`
+    : `${G('ls')} 移动${dot}${G('rs')} 转动视角${dot}${G('r2')} 施法，长按蓄力${dot}${G('l1')} ${G('r1')} 切换法术${dot}${G('book')} 打开魔法书<br>${G('south')} 跳跃${titan ? '，空中可向上冲刺' : ''}${dot}${G('east')} 冲刺${dot}按下 ${G('l3')} 疾跑，空中则下坠${dot}${G('r3')} 切换视角${dot}${G('start')} 暂停`);
   let shownAs = '';
   const showDevice = () => {
+    if (device === 'touch') {
+      if (shownAs === 'touch') return;
+      shownAs = 'touch';
+      resume.textContent = '轻触继续';
+      cutSay = '按住施法并拖动画线，松开斩击'; cutSayMore = '点按施法斩击';
+      domainSay = '按住施法，再点「慢速」或「快速」';
+      diveSay = { hold: '继续按住「施法」', 'let go': '滑动瞄准 &middot; 松开「施法」俯冲', again: '滑动瞄准 &middot; 点按「施法」俯冲' };
+      againSay = '<span>点「跳跃」再试一次</span>';
+      wonAsk = '<span>打开暂停菜单可再战或离开</span>';
+      if (duel) duel.device = 'keys';
+      if (versus) versus.device = 'keys';
+      menu?.foot('');
+      if (menu?.shown) menu.draw();
+      told();
+      return;
+    }
     const as = device === 'pad' ? kind() : 'keys';
     if (as === shownAs) return;
     shownAs = as;
     hint.innerHTML = as === 'keys' ? keysTold : padTold();
-    if (bookTip) { bookTip.querySelector('.k').innerHTML = as === 'keys' ? '<span class="pb pill">Tab</span>' : G('book'); bookTip.querySelector('.w').textContent = handsTold ? 'Controls' : 'Spellbook'; }
-    if (resetTip) { resetTip.querySelector('.k').innerHTML = as === 'keys' ? '<span class="pb pill">R</span>' : G('north'); resetTip.querySelector('.w').textContent = as === 'keys' ? 'Reset' : 'Hold to reset'; }
-    resume.textContent = as === 'keys' ? 'Click to carry on' : 'Press Start to carry on';
-    cutSay = as === 'keys' ? 'Drag to cut' : `Hold ${G('r2')}, sweep ${G('rs')}`;
-    againSay = as === 'keys' ? '<span class="pb pill">Space</span><span>Try again</span>' : `${G('south')}<span>Try again</span>`;
-    wonAsk = as === 'keys' ? '<span class="pb pill">R</span><span>Fight again</span><i></i><span class="pb pill">Esc</span><span>Leave</span>' : `${G('north')}<span>Fight again</span><i></i>${G('start')}<span>Leave</span>`;
-    cutSayMore = as === 'keys' ? 'Tap to cut' : `Tap ${G('r2')} to cut`;
-    domainSay = as === 'keys' ? '1 Slow &middot; 2 Fast' : `${G('l1')} Slow${dot}${G('r1')} Fast`;
-    diveSay = as === 'keys' ? { hold: 'Keep holding', 'let go': 'Look to aim &middot; let go to dive', again: 'Look to aim &middot; click to dive' } : { hold: `Keep holding ${G('r2')}`, 'let go': `${G('rs')} aims${dot}let go of ${G('r2')} to dive`, again: `${G('rs')} aims${dot}press ${G('r2')} to dive` };
+    if (bookTip) { bookTip.querySelector('.k').innerHTML = as === 'keys' ? '<span class="pb pill">Tab</span>' : G('book'); bookTip.querySelector('.w').textContent = handsTold ? '操作说明' : '魔法书'; }
+    if (resetTip) { resetTip.querySelector('.k').innerHTML = as === 'keys' ? '<span class="pb pill">R</span>' : G('north'); resetTip.querySelector('.w').textContent = as === 'keys' ? '重置' : '长按重置'; }
+    resume.textContent = as === 'keys' ? '点击继续' : '按 Start 继续';
+    cutSay = as === 'keys' ? '拖动画出斩击' : `按住 ${G('r2')}，拨动 ${G('rs')} 画出斩击`;
+    againSay = as === 'keys' ? '<span class="pb pill">空格</span><span>再试一次</span>' : `${G('south')}<span>再试一次</span>`;
+    wonAsk = as === 'keys' ? '<span class="pb pill">R</span><span>再战一场</span><i></i><span class="pb pill">Esc</span><span>离开</span>' : `${G('north')}<span>再战一场</span><i></i>${G('start')}<span>离开</span>`;
+    cutSayMore = as === 'keys' ? '点击斩击' : `按 ${G('r2')} 斩击`;
+    domainSay = as === 'keys' ? '1 慢速 &middot; 2 快速' : `${G('l1')} 慢速${dot}${G('r1')} 快速`;
+    diveSay = as === 'keys' ? { hold: '继续按住', 'let go': '转动视角瞄准 &middot; 松开俯冲', again: '转动视角瞄准 &middot; 点击俯冲' } : { hold: `继续按住 ${G('r2')}`, 'let go': `${G('rs')} 瞄准${dot}松开 ${G('r2')} 俯冲`, again: `${G('rs')} 瞄准${dot}按下 ${G('r2')} 俯冲` };
     if (diveTip) diveTip.dataset.say = '';
     // (how the book is chosen from; and how its page is turned, where it has more than the one)
     { const many = (book?.leaves ?? 1) > 1, keys = as === 'keys';
       // (by the mouse: a click takes it up, the right button held is the wheel of keys. By a pad: stepped through, and the four on the right)
-      const stay = keys ? `Click to take it up${dot}hold the right button on a spell to tie it to a key${many ? `${dot}the wheel turns the page` : ''}${dot}Tab shuts it`
-        : `${G('south')} takes it up${dot}${G('west')} puts it on a key${dot}${G('east')} shuts the book${many ? `${dot}${G('l1')} ${G('r1')} turn the page` : ''}`;
-      book?.told(keys ? 'keys' : 'pad', stay, stay, `Flick to a key, and let go${dot}or press that key`, keys ? `Click a key on the wheel, or press it${dot}click away to leave it` : `${G('south')} is yes${dot}${G('east')} leaves it`, `Left and right for the key${dot}${G('south')} yes${dot}${G('east')} never mind`); }
+      const stay = keys ? `点击选用法术${dot}在法术上按住右键可绑定快捷键${many ? `${dot}滚轮翻页` : ''}${dot}Tab 合上魔法书`
+        : `${G('south')} 选用${dot}${G('west')} 绑定快捷键${dot}${G('east')} 合上魔法书${many ? `${dot}${G('l1')} ${G('r1')} 翻页` : ''}`;
+      book?.told(keys ? 'keys' : 'pad', stay, stay, `移向一个键位后松开${dot}也可直接按下该键`, keys ? `点击转盘上的键位，或直接按键${dot}点击外部取消` : `${G('south')} 确认${dot}${G('east')} 取消`, `左右选择键位${dot}${G('south')} 确认${dot}${G('east')} 取消`); }
     if (duel) duel.device = as;
     if (versus) versus.device = as;
-    menu?.foot(as === 'keys' ? `Arrows move${dot}Enter chooses${dot}Esc goes back` : `${G('dpad')} moves${dot}${G('south')} chooses${dot}${G('east')} goes back`);
+    menu?.foot(as === 'keys' ? `方向键选择${dot}Enter 确认${dot}Esc 返回` : `${G('dpad')} 选择${dot}${G('south')} 确认${dot}${G('east')} 返回`);
     if (menu?.shown) menu.draw();
     told();
   };
@@ -1379,6 +1491,7 @@ if (!capture) {
   const setPaused = (v) => {
     if (!begun || testing || v === paused || (v && (net?.playing || versusNet?.playing))) return;
     paused = v;
+    if (v && touch.enabled) { touch.setActive(false); if (padCast && !hands) spells?.broken(0.15); }
     if (menu) { menuUp = v; sound?.dull(v); if (v) page('pause'); else shut(); } else pauseEl.hidden = !v;
     if (v) { spells?.release(true); padCast = false; }
     run();
@@ -1403,13 +1516,13 @@ if (!capture) {
   // camera's picture goes. The tracker is fetched and run once meanwhile (hands.js, warmHands). To begin is to be
   // asked for the camera: play begins once it is on, and with it refused, missing or in use the cover says so,
   // and the next click goes back to the menu.
-  const HANDS_OFF = { refused: 'Camera not allowed', none: 'No camera found', busy: 'Camera in use', tracker: 'Hands could not start', failed: 'Camera could not start' };
+  const HANDS_OFF = { refused: '未授权访问摄像头', none: '未检测到摄像头', busy: '摄像头正被占用', tracker: '无法启动手势识别', failed: '无法启动摄像头' };
   let handsAsking = false, handsWhy = null, handsWhyAt = 0;
   if (handsFirst) {
     const el = document.createElement('div'); el.id = 'hands-first';
     el.innerHTML = '<style>#hands-first{margin:4.4vh 0 0 0.6vh;font-size:1.6vh;letter-spacing:0.2em;text-transform:uppercase;text-shadow:0 0.2vh 1.2vh rgba(10,7,22,0.9)}#hands-first p{margin:0 0 1.8vh;opacity:0.8}#hands-first ul{list-style:none;margin:0 0 2.2vh;padding:0;display:grid;grid-template-columns:max-content max-content;gap:0.9vh 3.4vh}#hands-first li{display:contents}#hands-first b{font-weight:normal;color:#fff6de}#hands-first span{opacity:0.88}#hands-first p.small{font-size:1.3vh;opacity:0.8;margin:0}#title.off #hands-first{display:none}#title.off #begin{animation:none;white-space:nowrap}</style>'
-      + '<p>Cast with a hand held up to your camera</p><ul>' + HAND_SPELLS.map((k) => `<li><b>${HAND_MOVES[k]}</b><span>${SPELLS.find((sp) => sp.key === k)?.name ?? k}</span></li>`).join('') + '</ul>'
-      + '<p class="small">The camera\u2019s picture stays on this computer</p>';
+      + '<p>向摄像头抬手，用手势施法</p><ul>' + HAND_SPELLS.map((k) => `<li><b>${HAND_MOVES[k]}</b><span>${SPELLS.find((sp) => sp.key === k)?.displayName ?? k}</span></li>`).join('') + '</ul>'
+      + '<p class="small">摄像头画面仅在本机处理</p>';
     document.getElementById('front')?.append(el);
     document.body.classList.add('waiting');
     lab.handsWarm = import('./hands.js').then((m) => m.warmHands(undefined, q.has('handscpu'))).catch((e) => { console.warn('hands: not ready', e); return null; });
@@ -1417,12 +1530,12 @@ if (!capture) {
   const handsBegin = (pad) => {
     if (handsWhy) { if (performance.now() - handsWhyAt > 1000) { const u = new URL(location.href); u.searchParams.delete('sandbox'); u.searchParams.delete('hands'); location.href = u.toString(); } return; }
     if (handsAsking) return;
-    handsAsking = true; begin.textContent = 'Asking for the camera';
+    handsAsking = true; begin.textContent = '正在请求摄像头权限';
     handCasting(true).then((why) => {
       handsAsking = false;
-      if (why) { handsWhy = why; handsWhyAt = performance.now(); title.classList.add('off'); begin.textContent = `${HANDS_OFF[why] ?? HANDS_OFF.failed} \u00b7 click to go back`; return; }
+      if (why) { handsWhy = why; handsWhyAt = performance.now(); title.classList.add('off'); begin.textContent = `${HANDS_OFF[why] ?? HANDS_OFF.failed} · 点击返回`; return; }
       // (the mouse can be taken only on a click: one that was long ago, before the browser asked, is asked for again)
-      if (pad || navigator.userActivation?.isActive) start(pad); else begin.textContent = 'Click to begin';
+      if (pad || navigator.userActivation?.isActive) start(pad); else begin.textContent = '点击开始';
     });
   };
   lab.handsBegin = handsBegin;
@@ -1436,7 +1549,7 @@ if (!capture) {
     begun = true; byPad = pad;
     boutBegins();
     title.classList.add('gone'); setTimeout(() => { if (begun) title.hidden = true; }, 1400);
-    if (!pad && !testing) dom.requestPointerLock?.()?.catch?.(() => {});
+    if (!pad) grabMouse();
     setTimeout(() => hint.classList.add('faded'), 12000);
     run();
   };
@@ -1444,14 +1557,15 @@ if (!capture) {
   // send them) and a quick match with whoever else is looking are there where another player can be fought (the game
   // is on Patch); practice against the rival the game makes, and the sandbox, are there anywhere.
   const lobby = document.getElementById('lobby'), grab = document.getElementById('grab');
-  const WHY = { left: 'Your rival left', lost: 'The connection was lost', room_full: 'That duel is full', room_not_found: 'That duel is over', room_needs_update: 'Reload the page to play' };
+  const WHY = { left: '对手已离开', lost: '连接已断开', room_full: '决斗房间已满', room_not_found: '该场决斗已结束', room_needs_update: '请刷新页面后再试' };
   let copied = null;
   // (in a game with the mouse let go and no menu up, they are told how to take it up again)
-  const told = () => { if (grab) grab.hidden = !(begun && !paused && !locked && !menu?.shown && !testing && device !== 'pad'); };
+  const told = () => { if (grab) grab.hidden = !(begun && !paused && !locked && !menu?.shown && !testing && device !== 'pad' && !touch.enabled); touch.setActive(touchAvailable()); };
   // (what is kept from one visit to the next)
   // (`volume`: how loud all of it is, 0 to 1 along its slider, 1 as made. `mouse`: how fast the mouse turns the view,
   // as a part of how it was made, 1 as made)
-  const AS_MADE = { sound: true, music: true, piece: 'achaidh', menu: 'paper', behind: true, look: 2, pad: 'auto', volume: 1, mouse: 1, quality: 'auto', fps: false, shake: 'full', flashes: 'full', camera: 'large' };
+  const AS_MADE = { sound: true, music: true, piece: 'achaidh', menu: 'paper', behind: true, look: 2, pad: 'auto', volume: 1, mouse: 1, quality: 'auto', fps: false, shake: 'full', flashes: 'full', camera: 'large', touchStick: 'static' };
+  const TOUCH_LOOK = [0.6, 0.8, 1, 1.25, 1.55, 1.9];
   const SET = { ...AS_MADE };
   // (Hands: how wide the camera's picture is)
   const CAMERAS = { large: '36vw', medium: '26vw', small: '18vw' };
@@ -1459,11 +1573,11 @@ if (!capture) {
   // mouse that counts many dots to the inch wants far less; few want more). As made stands near its middle.
   const MOUSE = [...Array.from({ length: 19 }, (_, i) => 10 + 5 * i), ...Array.from({ length: 20 }, (_, i) => 110 + 10 * i)];
   const mouseAt = () => { let best = 0; MOUSE.forEach((v, i) => { if (Math.abs(v - SET.mouse * 100) < Math.abs(MOUSE[best] - SET.mouse * 100)) best = i; }); return best; };
-  const MENUS = [['paper', 'paper'], ['clicks', 'soft clicks'], ['balafon', 'a balafon'], ['off', 'none']];
+  const MENUS = [['paper', '翻纸声'], ['clicks', '轻触声'], ['balafon', '巴拉风琴'], ['off', '无']];
   try { Object.assign(SET, JSON.parse(localStorage.getItem('small-magic.settings') ?? '{}')); } catch { /* nothing kept */ }
   if (!(SET.volume >= 0 && SET.volume <= 1)) SET.volume = 1;
   if (!(SET.mouse >= 0.1 && SET.mouse <= 3)) SET.mouse = 1;
-  const LOOK = [0.6, 0.8, 1, 1.3, 1.7], LOOKS = ['slow', 'gentle', 'as made', 'quick', 'fast'], look0 = input.sensitivity;
+  const LOOK = [0.6, 0.8, 1, 1.3, 1.7], LOOKS = ['慢', '较慢', '默认', '较快', '快'], look0 = input.sensitivity;
   let qualityWas = null;
   // (the measure the player chose, for the game's numbers: said when it has stood a moment, for each press of
   // Quality steps it on, and one choice is often a few presses; or as the page goes, if it goes first)
@@ -1480,7 +1594,7 @@ if (!capture) {
     if (!grade.fixed && SET.quality !== qualityWas) {
       const first = qualityWas === null; qualityWas = SET.quality;
       if (GRADES.includes(SET.quality)) { grade.auto = false; regrade(SET.quality); }
-      else { grade.auto = true; if (!first) { regrade('high'); findGrade(); } auto.left = 600; auto.frames.length = 0; auto.slow = 0; }
+      else { grade.auto = true; if (!first) { regrade(touch.enabled ? 'low' : 'high'); findGrade(); } auto.left = 600; auto.frames.length = 0; auto.slow = 0; }
     }
     // (half way along its slider is about half as loud to the ear, which is a quarter of the signal)
     const loud = SET.volume * SET.volume;
@@ -1497,6 +1611,8 @@ if (!capture) {
     bookSounds = SET.menu;
     third = Boolean(SET.behind) && Boolean(me) && !q.has('first');
     input.sensitivity = look0 * (LOOK[SET.look] ?? 1) * SET.mouse; input.padLook = LOOK[SET.look] ?? 1;
+    touchLook = TOUCH_LOOK[SET.touchLook] ?? 1;
+    touch.setStickMode(SET.touchStick);
     try { localStorage.setItem('small-magic.settings', JSON.stringify(SET)); } catch { /* nowhere to keep it */ }
   };
   // (what only ?dev can change is as made for everyone else, whatever was kept from a visit with ?dev)
@@ -1507,8 +1623,22 @@ if (!capture) {
   if (music) { for (const what of ['pointerdown', 'keydown']) addEventListener(what, () => music.wake()); onQuiet = (v) => { SET.sound = !v; music.quiet = v; }; }
   lab.music = music; lab.sound = sound;
   if (!testing) settle();
-  const BACK = { do: 'back', text: 'Back' };
+  const BACK = { do: 'back', text: '返回' };
+  const CAMERA_LABELS = { large: '大', medium: '中', small: '小' };
+  const SHAKE_LABELS = { full: '标准', less: '减弱', off: '关闭' };
+  const PIECE_LABELS = { valley: '魔法山谷', evening: '暮色降临' };
   const key = (k, what) => `<i>${k}</i><span>${what}</span>`;
+  const touchMoves = () => [
+    ['左侧摇杆', '移动'], ['拖动空白处', '转向和瞄准'], ['跳跃', duel ? '起跳，空中可再跳一次' : '起跳'],
+    ['冲刺', duel ? '向前冲刺，同时按住「跳跃」可向上冲刺' : '点按冲刺，长按疾跑；同时按住「跳跃」可向上冲刺'],
+    ...(!duel ? [['下降', '在空中快速下坠']] : []),
+  ];
+  const touchWays = () => `<div class="keys">${[
+    ...touchMoves(),
+    ...(duel ? [['施法', '点按放闪电，长按蓄火；也可按住并拖动瞄准'], ['护盾／冰霜', '长按维持'], ['石墙／引爆', '点按使用']]
+      : [['施法', '轻触施法，长按蓄力，松手释放。按住时也可拖动瞄准'], ['法术栏', '点按图标换招，窄屏可左右滑动'], ['魔法书', '查看说明、选用法术和绑定槽位'], ['裂斩', '点一次「施法」，再按住拖动，松手斩击。点「取消」收起'], ['神龛', '按住「施法」后，用另一指点「慢速」或「快速」']]),
+    ['暂停', '打开菜单，可查看说明、调整设置或继续游戏'],
+  ].map(([a, b]) => key(a, b)).join('')}</div>`;
   /** The bosses, as the title's page of them has them: each one's card (its picture; the window in its frame, his sun in it and where his name stands, in shares of the picture), and sealed ones for those to come. */
   const BOSSES = [
     { id: 'sun', name: BOSS.name, kicker: BOSS.kicker, art: 'ui/boss-sun.webp', best: keptAt, win: [0.11, 0.12, 0.9, 0.84], sun: [0.54, 0.145, 0.22], plate: 0.874 },
@@ -1516,78 +1646,84 @@ if (!capture) {
   ];
   let bossSelect = null;
   // Hand casting's page of controls: how to get about, and beside it each spell's moves of the hand, a drawing a stage
-  const HAND_WAYS = { cleave: ['Point', 'Pinch, and draw', 'Let go'], smite: ['Fist by your head', 'Tilt to aim', 'Throw'], explosion: ['Fist at your chest', 'Open your hand'], zenith: ['Open hand by your head', 'Look, and throw'], vermilion: ['Finger under thumb', 'Flick'], gaze: ['Two fingers up', 'Move your hand to aim', 'Make a fist'] };
+  const HAND_WAYS = { cleave: ['伸出食指', '捏合并划线', '松开'], smite: ['在头侧握拳', '倾斜手掌瞄准', '投掷'], explosion: ['在胸前握拳', '张开手掌'], zenith: ['在头侧张开手掌', '转动视角并投掷'], vermilion: ['手指抵住拇指', '弹指'], gaze: ['竖起两指', '移动手掌瞄准', '握拳'] };
   const handsWays = () => `<style>#lobby .ways{position:absolute;left:74vh;top:-6.5vh;display:grid;grid-template-columns:repeat(5,var(--w));gap:0 2.4vh;--w:min(16.4vh,calc(20vw - 19.1vh));text-shadow:0 0.2vh 1.2vh rgba(10,7,22,0.9)}#lobby .way{position:relative}#lobby .way+.way::before{content:'';position:absolute;left:-1.2vh;top:0.4vh;bottom:0;width:0.12vh;min-width:1px;background:linear-gradient(rgba(244,220,166,0),rgba(244,220,166,0.42) 7%,rgba(244,220,166,0.42) 90%,rgba(244,220,166,0))}#lobby .way h3{margin:0 0 1vh;font-weight:normal;font-size:calc(var(--w)*0.105);letter-spacing:0.12em;text-transform:uppercase;color:#f4dca6;white-space:nowrap}#lobby .way figure{margin:0 0 1.2vh}#lobby .way img{display:block;width:var(--w);height:var(--w);object-fit:contain}#lobby .way figcaption{margin-top:0.3vh;min-height:4.3vh;font-size:min(1.7vh,0.95vw);letter-spacing:0.05em;line-height:1.25;opacity:0.92}#lobby .way figcaption b{font-weight:normal;color:#f4dca6;margin-right:0.6em}</style><div class="keys">${(device === 'pad'
-    ? [[G('ls'), 'Move'], [G('rs'), 'Look'], [G('south'), 'Jump'], [G('east'), 'Dash'], [G('l3'), 'Sprint; in the air, drop'], [G('start'), 'Pause']]
-    : [['W A S D', 'Move'], ['Mouse', 'Look'], ['Space', 'Jump'], ['Shift', 'Dash. Held on, sprint'], ['Q', 'Drop, in the air'], ['Your hand', 'Cast'], ['R', 'Reset the meadow'], ['P or Esc', 'Pause'], ['M', 'Sound on or off'], ['H', 'Hide the line of controls']]).map(([a, b]) => key(a, b)).join('')}</div>`
-    + `<div class="ways">${HAND_SPELLS.map((k) => `<div class="way"><h3>${SPELLS.find((sp) => sp.key === k)?.name ?? k}</h3>${(HAND_WAYS[k] ?? []).map((t, i) => `<figure><img src="./hands/move-${k}-${i + 1}.webp" alt="" onerror="this.style.visibility='hidden'"><figcaption><b>${i + 1}</b>${t}</figcaption></figure>`).join('')}</div>`).join('')}</div>`;
+    ? [[G('ls'), '移动'], [G('rs'), '转动视角'], [G('south'), '跳跃'], [G('east'), '冲刺'], [G('l3'), '疾跑；在空中则下坠'], [G('start'), '暂停']]
+     : device === 'touch' ? [...touchMoves(), ['手势', '面向摄像头施法'], ['暂停', '打开游戏菜单']]
+     : [['W A S D', '移动'], ['鼠标', '转动视角'], ['空格', '跳跃'], ['Shift', '冲刺，长按疾跑'], ['Q', '在空中快速下坠'], ['手势', '施法'], ['R', '重置草甸'], ['P 或 Esc', '暂停'], ['M', '切换声音'], ['H', '显示或隐藏操作提示']]).map(([a, b]) => key(a, b)).join('')}</div>`
+    + `<div class="ways">${HAND_SPELLS.map((k) => `<div class="way"><h3>${SPELLS.find((sp) => sp.key === k)?.displayName ?? k}</h3>${(HAND_WAYS[k] ?? []).map((t, i) => `<figure><img src="./hands/move-${k}-${i + 1}.webp" alt="" onerror="this.style.visibility='hidden'"><figcaption><b>${i + 1}</b>${t}</figcaption></figure>`).join('')}</div>`).join('')}</div>`;
   const pages = {
     // (the bosses: a page of cards, that draws itself)
     bosses: () => ({ own: bossSelect }),
     main: () => ({
-      text: net?.state.why ? `<p><b>${WHY[net.state.why] ?? 'Could not connect'}</b></p>` : '',
+      text: net?.state.why ? `<p><b>${WHY[net.state.why] ?? '无法连接'}</b></p>` : '',
       lines: [
-        { do: 'bosses', text: 'Boss fights', fresh: 'New' },
-        { do: 'sandbox', text: 'Sandbox' },
-        { do: 'handmode', text: 'Hand casting', fresh: 'Webcam' },
+        { do: 'bosses', text: '首领挑战', fresh: '新' },
+        { do: 'sandbox', text: '魔法沙盒' },
+        { do: 'handmode', text: '手势施法', fresh: window.isSecureContext ? '需摄像头' : '需 HTTPS', off: !window.isSecureContext },
         // (the fight in the meadow against a wizard is a trial still: on the title only for whoever is making it)
-        dev && { do: 'fight', text: 'New fight' },
-        { do: 'friend', text: 'Play a friend', off: !online },
-        { do: 'quick', text: 'Quick match', off: !online },
-        { do: 'practise', text: 'Practise' },
-        dev && { do: 'rules', text: 'Rules', value: duel.sets[rulesKey].name },
-        { do: 'controls', text: 'Controls' },
-        { do: 'settings', text: 'Settings' },
-        { do: 'credits', text: 'Credits' },
+        dev && { do: 'fight', text: '新对战' },
+        (online || !touch.enabled) && { do: 'friend', text: '好友对战', off: !online },
+        (online || !touch.enabled) && { do: 'quick', text: '快速匹配', off: !online },
+        { do: 'practise', text: '单人练习' },
+        dev && { do: 'rules', text: '规则', value: duel.sets[rulesKey].label },
+        { do: 'controls', text: '操作说明' },
+        { do: 'settings', text: '设置' },
+        { do: 'credits', text: '来源说明' },
       ],
-      after: online ? '' : '<p class="small">Duels against other players are played on Patch</p>',
+      after: online || touch.enabled ? '' : '<p class="small">多人决斗需在 Patch 上进行。</p>',
     }),
-    friend: () => ({ title: 'Play a friend', text: `<p>Send your friend the link</p>${copied && !copied.copied ? `<p class="link">${copied.link}</p>` : ''}`, lines: [{ do: 'copy', text: copied?.copied ? 'Link copied' : 'Copy link' }, BACK] }),
+    friend: () => ({ title: '好友对战', text: `<p>把邀请链接发给好友</p>${copied && !copied.copied ? `<p class="link">${copied.link}</p>` : ''}`, lines: [{ do: 'copy', text: copied?.copied ? '链接已复制' : '复制链接' }, BACK] }),
     // (nobody may be looking just then: the wait can be spent against the game's own rival, and the match begins
     // over it when someone comes)
-    quick: () => ({ title: 'Quick match', text: '<p>Looking for a rival</p>', lines: [{ do: 'warmup', text: 'Practise while you wait' }, BACK] }),
-    joining: () => ({ title: 'Play a friend', text: '<p>Joining</p>', lines: [] }),
-    rules: () => ({ title: 'Rules', text: '<p class="small">Which rules a duel is fought by, while they are being tried</p>', lines: [...Object.entries(duel.sets).map(([k, v]) => ({ do: 'pick', rules: k, text: v.name, on: k === rulesKey })), BACK] }),
+    quick: () => ({ title: '快速匹配', text: '<p>正在寻找对手</p>', lines: [{ do: 'warmup', text: '等待时练习' }, BACK] }),
+    joining: () => ({ title: '好友对战', text: '<p>正在加入</p>', lines: [] }),
+    rules: () => ({ title: '规则', text: '<p class="small">选择决斗使用的测试规则。</p>', lines: [...Object.entries(duel.sets).map(([k, v]) => ({ do: 'pick', rules: k, text: v.label, on: k === rulesKey })), BACK] }),
     controls: () => ({
-      title: 'Controls',
-      text: handsTold ? handsWays() : `<div class="keys">${(device === 'pad' ? (duel
-        ? [[G('ls'), 'Move'], [G('rs'), 'Aim'], [G('south'), 'Jump, and again in the air'], [G('r2'), `Dash; upward with ${G('south')} held`], [`${G('r1')} tapped`, 'Lightning'], [`${G('r1')} held`, 'Fire, larger the longer'], [G('l2'), 'Ward'], [G('west'), 'Wall of stone'], [G('north'), 'Explosion'], [`${G('l1')} held`, 'Frost'], [G('r3'), 'Change the view'], [G('start'), 'Pause']]
-        : [[G('ls'), 'Move'], [G('rs'), 'Look'], [G('l3'), 'Sprint; in the air, drop'], [G('south'), titan ? 'Jump; in the air, dash up' : 'Jump'], [G('east'), titan ? 'Dash' : `Dash; upward with ${G('south')} held`], [G('r2'), 'Cast; hold for more'], ...(COLOSSUS ? [[`${G('r2')}, with the eleventh spell`, 'The Colossus: hold, then let go']] : []), [`${G('l1')} ${G('r1')}`, 'Change spell'], [G('book'), `The book of spells: ${G('ls')} or ${G('dpad')} steps through it, ${G('south')} takes a spell up, ${G('west')} puts it on a key, ${G('east')} shuts it`], ...(titan ? [] : [[`A spell with no key, taken up`, `The wheel of keys asks which key: push ${G('rs')} toward one and press ${G('south')}; ${G('east')} leaves it`]]), [`${G('l2')} or ${G('r2')} held, in the book`, `The wheel of keys: on a spell, push ${G('rs')} toward a key and let go to tie it there`], [`${G('r2')}, then ${G('r2')} held and ${G('rs')}`, 'Cleave: time stops; draw the line, let go to cut'], [G('l2'), 'Cleave: never mind'], ...(gather && hasSpell('gather') ? [[`${G('r2')} held, facing the sun`, 'Gather: let go to drop it']] : []), ...(zenith && hasSpell('zenith') ? [[titan ? `${G('r2')} held, with Zenith` : `${G('r2')} held, the eleventh spell`, 'Zenith: look where, let go to throw']] : []), ...(titan && !dev ? [] : [[`${G('north')}, held`, 'Reset the meadow']]), [G('r3'), 'Change the view'], [G('start'), 'Pause']])
-        : duel ? [['W A S D', 'Move'], ['Space', 'Jump, and again in the air'], ['Shift', 'Dash; upward with Space'], ['Left button, tapped', 'Lightning'], ['Left button, held', 'Fire, larger the longer'], ['Right button', 'Ward'], ['F', 'Wall of stone'], ['Q or the wheel', 'Explosion'], ['E, held', 'Frost'], ['V', 'Change the view'], ['P or Esc', 'Pause'], ['M', 'Sound on or off']]
-        : [['W A S D', 'Move'], ['Shift', titan ? 'Dash. Held on, sprint' : 'Dash; upward with Space. Held on, sprint'], ['Space', titan ? 'Jump; in the air, dash up' : 'Jump'], ['Q', 'Drop, in the air'], ['Left button', 'Cast; hold for more'], [`${keysSaid()}, or the wheel`, 'Change spell'], ["Zeus's Spear: hold, and let go", 'A spear of lightning grows over you; let go to throw it where you look. It plants, and the sky comes down it. Longer is worse'], ['The Gaze: hold, and let go', 'Its mark lies where you point; press and hold, and the eyes open there; let go, and they shut; a quick press is one blow'], ['Tab', 'The book of spells: a click takes a spell up; Tab again shuts it'], ...(titan ? [] : [['A spell with no key, taken up', 'The wheel of keys asks which key: click one']]), ['Right button held, in the book', 'The wheel of keys: on a spell, flick to a key and let go to tie it there'], [`${keysSaid()}, in the book`, 'Tie the spell pointed at to that key at once'], ['The wheel, in the book', 'Turn the page'], ...(COLOSSUS ? [['The eleventh: hold, then let go', 'The Colossus: a giant strikes where the circle is']] : []), [`${keyOf('cleave')}: click, then drag`, 'Cleave: time stops; draw the line, let go to cut'], ['Right button', 'Cleave: never mind'], ...(gather && hasSpell('gather') ? [[`${keyOf('gather')}: hold, facing the sun`, 'Gather: let go to drop it']] : []), ...(zenith && hasSpell('zenith') ? [[`${keyOf('zenith')}: hold`, 'Zenith: look where, let go to throw']] : []), ...(titan && !dev ? [] : [['R', 'Reset the meadow']]), ['V', 'Change the view'], ['P or Esc', 'Pause'], ['M', 'Sound on or off'], ['H', 'Hide the line of controls']]).map(([a, b]) => key(a, b)).join('')}</div>`,
+      title: '操作说明',
+      text: handsTold ? handsWays() : device === 'touch' ? touchWays() : `<div class="keys">${(device === 'pad' ? (duel
+        ? [[G('ls'), '移动'], [G('rs'), '瞄准'], [G('south'), '跳跃，空中可再跳一次'], [G('r2'), `冲刺，同时按住 ${G('south')} 可向上冲刺`], [`点按 ${G('r1')}`, '闪电'], [`长按 ${G('r1')}`, '火焰，蓄力越久范围越大'], [G('l2'), '护盾'], [G('west'), '石墙'], [G('north'), '爆破'], [`长按 ${G('l1')}`, '冰霜'], [G('r3'), '切换视角'], [G('start'), '暂停']]
+        : [[G('ls'), '移动'], [G('rs'), '转动视角'], [G('l3'), '疾跑；在空中则下坠'], [G('south'), titan ? '跳跃；在空中向上冲刺' : '跳跃'], [G('east'), titan ? '冲刺' : `冲刺，同时按住 ${G('south')} 可向上冲刺`], [G('r2'), '施法，长按蓄力'], ...(COLOSSUS ? [[`选中巨像时按住 ${G('r2')}`, '巨像：蓄力后松开']] : []), [`${G('l1')} ${G('r1')}`, '切换法术'], [G('book'), `魔法书：用 ${G('ls')} 或 ${G('dpad')} 浏览；${G('south')} 选用，${G('west')} 绑定，${G('east')} 关闭`], ...(titan ? [] : [['选用未绑定的法术', `快捷键转盘：拨动 ${G('rs')} 选择键位，按 ${G('south')} 确认，按 ${G('east')} 取消`]]), [`在书中按住 ${G('l2')} 或 ${G('r2')}`, `在法术上拨动 ${G('rs')} 选定键位，松开确认绑定`], [`按 ${G('r2')}，再按住 ${G('r2')} 并拨动 ${G('rs')}`, '裂斩：时间停止后划线，松开斩击'], [G('l2'), '取消裂斩'], ...(gather && hasSpell('gather') ? [[`面向太阳并按住 ${G('r2')}`, '聚岩：松开落下岩球']] : []), ...(zenith && hasSpell('zenith') ? [[`选中天顶之日时按住 ${G('r2')}`, '天顶之日：看向目标，松开投掷']] : []), ...(titan && !dev ? [] : [[`长按 ${G('north')}`, '重置草甸']]), [G('r3'), '切换视角'], [G('start'), '暂停']])
+        : duel ? [['W A S D', '移动'], ['空格', '跳跃，空中可再跳一次'], ['Shift', '冲刺，同时按空格可向上冲刺'], ['点按鼠标左键', '闪电'], ['按住鼠标左键', '火焰，蓄力越久范围越大'], ['鼠标右键', '护盾'], ['F', '石墙'], ['Q 或鼠标中键', '爆破'], ['按住 E', '冰霜'], ['V', '切换视角'], ['P 或 Esc', '暂停'], ['M', '切换声音']]
+        : [['W A S D', '移动'], ['Shift', titan ? '冲刺，长按疾跑' : '冲刺，同时按空格可向上冲刺；长按疾跑'], ['空格', titan ? '跳跃；在空中向上冲刺' : '跳跃'], ['Q', '在空中快速下坠'], ['鼠标左键', '施法，长按蓄力'], [`${keysSaid()} 或滚轮`, '切换法术'], ['宙斯之矛：按住后松开', '蓄出雷矛，松开投向准星。雷矛插入地面后引雷落下，蓄力越久越强。'], ['凝视：按住后松开', '瞄准处会出现印记。按住睁开巨眼，松开闭眼；点按可造成一次冲击。'], ['Tab', '打开魔法书；点击选用法术，再按 Tab 合上'], ...(titan ? [] : [['选用未绑定的法术', '在快捷键转盘上点击要绑定的键位']]), ['在书中按住鼠标右键', '在法术上打开快捷键转盘，移向目标键位后松开绑定'], [`在书中按 ${keysSaid()}`, '直接将指向的法术绑到该键位'], ['在书中滚动鼠标滚轮', '翻页'], ...(COLOSSUS ? [['选中巨像后按住再松开', '召唤巨像打击法阵所在位置']] : []), [`${keyOf('cleave')}：点击后拖动`, '裂斩：在停滞的时间里划线，松开斩击'], ['鼠标右键', '取消裂斩'], ...(gather && hasSpell('gather') ? [[`${keyOf('gather')}：面向太阳并按住`, '聚岩：松开落下岩球']] : []), ...(zenith && hasSpell('zenith') ? [[`${keyOf('zenith')}：按住`, '天顶之日：看向目标，松开投掷']] : []), ...(titan && !dev ? [] : [['R', '重置草甸']]), ['V', '切换视角'], ['P 或 Esc', '暂停'], ['M', '切换声音'], ['H', '显示或隐藏操作提示']]).map(([a, b]) => key(a, b)).join('')}</div>`,
       lines: [BACK],
     }),
     settings: () => ({
-      title: 'Settings',
+      title: '设置',
       lines: [
-        { do: 'sound', text: 'Sound', value: SET.sound ? 'on' : 'off' },
-        { do: 'volume', text: 'Volume', slide: SET.volume, home: 1, value: `${Math.round(SET.volume * 100)}%`, off: !SET.sound },
-        dev && { do: 'menus', text: 'Menu sounds', value: MENUS.find(([k]) => k === SET.menu)?.[1] ?? 'paper', off: !SET.sound },
-        music && { do: 'music', text: 'Music', value: SET.music ? 'on' : 'off' },
-        music && !begun && { do: 'piece', text: 'Piece', value: music.pieces.find((p) => p.id === SET.piece)?.name ?? '', off: !SET.music || !SET.sound },
-        { do: 'view', text: 'View', value: SET.behind ? 'from behind him' : 'through his eyes' },
-        q.has('hands') && { do: 'camera', text: 'Camera view', value: CAMERAS[SET.camera] ? SET.camera : 'large' },
-        { do: 'shake', text: 'Screen shake', value: SHAKES[SET.shake] === undefined ? 'full' : SET.shake },
-        { do: 'flashes', text: 'Flashes', value: SET.flashes === 'soft' ? 'soft' : 'full' },
-        { do: 'quality', text: 'Quality', value: grade.fixed ? grade.name : GRADES.includes(SET.quality) ? SET.quality : `auto (${grade.name})`, off: grade.fixed },
-        { do: 'fps', text: 'Frame rate', value: SET.fps ? 'shown' : 'hidden' },
-        { do: 'mouse', text: 'Mouse sensitivity', slide: mouseAt() / (MOUSE.length - 1), home: MOUSE.indexOf(100) / (MOUSE.length - 1), value: `${MOUSE[mouseAt()]}%` },
-        dev && { do: 'look', text: 'Looking about', value: LOOKS[SET.look] ?? 'as made' },
-        { do: 'padkind', text: 'Controller shown as', value: KINDS.find(([k]) => k === SET.pad)?.[1] ?? KINDS[0][1] },
-        { do: 'defaults', text: 'Reset to defaults' },
+        { do: 'sound', text: '声音', value: SET.sound ? '开启' : '关闭' },
+        { do: 'volume', text: '音量', slide: SET.volume, home: 1, value: `${Math.round(SET.volume * 100)}%`, off: !SET.sound },
+        dev && { do: 'menus', text: '菜单音效', value: MENUS.find(([k]) => k === SET.menu)?.[1] ?? '翻纸声', off: !SET.sound },
+        music && { do: 'music', text: '音乐', value: SET.music ? '开启' : '关闭' },
+        music && !begun && { do: 'piece', text: '曲目', value: PIECE_LABELS[SET.piece] ?? music.pieces.find((p) => p.id === SET.piece)?.name ?? '', off: !SET.music || !SET.sound },
+        { do: 'view', text: '视角', value: SET.behind ? '第三人称' : '第一人称' },
+        q.has('hands') && { do: 'camera', text: '摄像头画面大小', value: CAMERA_LABELS[SET.camera] ?? '大' },
+        { do: 'shake', text: '画面震动', value: SHAKE_LABELS[SET.shake] ?? '标准' },
+        { do: 'flashes', text: '闪光强度', value: SET.flashes === 'soft' ? '减弱' : '标准' },
+        { do: 'quality', text: '画质', value: grade.fixed ? gradeLabel(grade.name) : GRADES.includes(SET.quality) ? gradeLabel(SET.quality) : `自动（${gradeLabel(grade.name)}）`, off: grade.fixed },
+        { do: 'fps', text: '帧率显示', value: SET.fps ? '显示' : '隐藏' },
+        touch.enabled && { do: 'touchstick', text: '移动摇杆', value: SET.touchStick === 'dynamic' ? '动态' : '静态' },
+        device === 'touch' ? { do: 'touchlook', text: '触屏转向灵敏度', slide: (SET.touchLook ?? 2) / (TOUCH_LOOK.length - 1), home: 2 / (TOUCH_LOOK.length - 1), value: `${Math.round(touchLook * 100)}%` }
+          : { do: 'mouse', text: '鼠标灵敏度', slide: mouseAt() / (MOUSE.length - 1), home: MOUSE.indexOf(100) / (MOUSE.length - 1), value: `${MOUSE[mouseAt()]}%` },
+        dev && { do: 'look', text: '转向速度', value: LOOKS[SET.look] ?? '默认' },
+        { do: 'padkind', text: '手柄按键样式', value: KINDS.find(([k]) => k === SET.pad)?.[1] ?? KINDS[0][1] },
+        { do: 'defaults', text: '恢复默认设置' },
         BACK,
       ],
     }),
     // (in a game: stopped, or, against another player, only the mouse let go, for their page goes on)
     pause: () => ({
-      title: net?.playing ? '' : 'Paused', esc: 'resume',
+      title: net?.playing ? '' : '已暂停', esc: 'resume',
       lines: bossHud && bossHud.boss <= 0
-        ? [{ do: 'again', text: 'Fight again' }, { do: 'leave', text: 'Leave to the title' }, { do: 'controls', text: 'Controls' }, { do: 'settings', text: 'Settings' }, { do: 'resume', text: 'Resume' }]
-        : [{ do: 'resume', text: 'Resume' }, { do: 'controls', text: 'Controls' }, { do: 'settings', text: 'Settings' }, { do: 'leave', text: net?.playing ? 'Leave the duel' : 'Leave to the title' }],
+        ? [{ do: 'again', text: '再战一场' }, { do: 'leave', text: '返回标题' }, { do: 'controls', text: '操作说明' }, { do: 'settings', text: '设置' }, { do: 'resume', text: '继续游戏' }]
+        : [{ do: 'resume', text: '继续游戏' }, { do: 'controls', text: '操作说明' }, { do: 'settings', text: '设置' }, { do: 'leave', text: net?.playing ? '退出决斗' : '返回标题' }],
     }),
     credits: () => ({
-      title: 'Credits',
-      text: '<p><b>Small Magic</b> is made by blendi, with Patch.</p><p>Music: "Achaidh Cheide", "Enchanted Valley" and "Evening Fall (Harp)" by Kevin MacLeod (incompetech.com), licensed Creative Commons: By Attribution 4.0, creativecommons.org/licenses/by/4.0</p><p>Gather\'s choir: "Agnus Dei X" by Kevin MacLeod, under the same licence. Zenith\'s music: "Fate and Fortune" by Scott Buckley, released under CC-BY 4.0, www.scottbuckley.com.au</p><p>The meadow, the staff, the spells and their circles are made in code. The medallions, the frame of a life and the boss cards are painted with image models. Hyperion\'s body is made with a 3D model, and his music, "The Last Warder", with a music model.</p><p>The wizard, his moves and Hyperion\'s are from Mixamo. The recordings are from the Sonniss GDC Game Audio Bundles.</p><p>Built on three.js, and on three-avbd by Steven Bobyn for what breaks.</p>',
+      title: '来源说明',
+      text: '<p><b>原作：</b>《小小魔法》（Small Magic），blendi / Patch。</p>'
+        + '<p><b>素材：</b>巫师模型和动作来自 Mixamo；录制音效来自 Sonniss GDC Game Audio Bundles。</p>'
+        + '<p><b>配乐：</b>部分曲目来自 Kevin MacLeod 和 Scott Buckley（CC BY 4.0）。</p>'
+        + '<p><b>技术：</b>Three.js、three-avbd、MediaPipe。</p>',
       lines: [BACK],
     }),
   };
@@ -1609,19 +1745,19 @@ if (!capture) {
     toTitle('main');
   };
   const menu = !testing ? createMenu({
-    root: lobby, name: '<span class="logo" role="img" aria-label="Small Magic"></span>', under: duel ? 'a duel of wizards' : 'a meadow, and eleven spells', pages,
+    root: lobby, name: '<span class="logo" role="img" aria-label="小小魔法"></span>', under: duel ? '巫师决斗' : '在草甸中练习魔法', pages,
     hear: (what, l) => { if (l?.do !== 'menus') sound?.cue('menu', { set: SET.menu, what: what === 'choose' && ['practise', 'friend', 'quick', 'sandbox', 'fight'].includes(l?.do) ? 'start' : what }); },
     act: (l) => {
       const act = l.do;
-      if (act === 'resume') { dom.requestPointerLock?.()?.catch?.(() => {}); if (net?.playing) shut(); else setPaused(false); return; }
-      if (act === 'again') { dom.requestPointerLock?.()?.catch?.(() => {}); setPaused(false); if (fell.going < 0) fell.going = 0; return; }
+      if (act === 'resume') { grabMouse(); if (net?.playing || versusNet?.playing) shut(); else setPaused(false); return; }
+      if (act === 'again') { grabMouse(); setPaused(false); if (fell.going < 0) fell.going = 0; return; }
       if (act === 'leave') return leave();
       if (['practise', 'friend', 'quick', 'sandbox'].includes(act)) track('mode_chosen', { mode: act });
       if (act === 'practise') start(device === 'pad');
       // (another player is fought in the duel: the new fight in the meadow is not finished, and is not opened from here)
       else if (act === 'friend') { copied = null; net.friend(); }
       else if (act === 'quick') net.quick();
-      else if (act === 'warmup') { warming = true; seekSay('Looking for a rival'); start(device === 'pad'); }
+      else if (act === 'warmup') { warming = true; seekSay('正在寻找对手'); start(device === 'pad'); }
       else if (act === 'copy') net.invite().then((r) => { copied = r; menu.draw(); });
       else if (act === 'fight') { location.search = '?sandbox&versus'; }
       else if (act === 'bosses') page('bosses');
@@ -1638,7 +1774,9 @@ if (!capture) {
       else if (act === 'volume') { const v = Math.min(1, Math.max(0, Math.round((l.to !== undefined ? l.to : SET.volume + 0.05 * l.by) * 20) / 20)); if (v !== SET.volume) { SET.volume = v; settle(); menu.draw(); } }
       else if (act === 'mouse') { const n = MOUSE.length - 1, i = Math.min(n, Math.max(0, l.to !== undefined ? Math.round(l.to * n) : mouseAt() + l.by)); if (MOUSE[i] / 100 !== SET.mouse) { SET.mouse = MOUSE[i] / 100; settle(); menu.draw(); } }
       // (all of Settings as it was made; what only ?dev shows is left as it is)
-      else if (act === 'defaults') { Object.assign(SET, AS_MADE, dev ? { menu: SET.menu, look: SET.look } : null); settle(); showDevice(); menu.draw(); }
+      else if (act === 'touchstick') { SET.touchStick = SET.touchStick === 'dynamic' ? 'static' : 'dynamic'; settle(); menu.draw(); }
+      else if (act === 'touchlook') { const n = TOUCH_LOOK.length - 1; SET.touchLook = Math.max(0, Math.min(n, l.to !== undefined ? Math.round(l.to * n) : (SET.touchLook ?? 2) + l.by)); settle(); menu.draw(); }
+      else if (act === 'defaults') { delete SET.touchLook; Object.assign(SET, AS_MADE, dev ? { menu: SET.menu, look: SET.look } : null); settle(); showDevice(); menu.draw(); }
       else if (act === 'menus') { const i = MENUS.findIndex(([k]) => k === SET.menu); SET.menu = MENUS[(i + 1) % MENUS.length][0]; settle(); menu.draw(); setTimeout(() => sound?.cue('menu', { what: 'choose', set: SET.menu }), 260); }
       else if (act === 'piece') { const all = music.pieces, i = all.findIndex((p) => p.id === SET.piece); SET.piece = all[(i + 1) % all.length].id; settle(); menu.draw(); }
       else if (act === 'view') { SET.behind = !SET.behind; settle(); menu.draw(); }
@@ -1650,7 +1788,7 @@ if (!capture) {
   }) : null;
   lab.menu = menu;
   // (the bosses' page: it lies in the menu, and is one of its pages)
-  if (menu) bossSelect = createBossSelect({ root: lobby, bosses: BOSSES, levels: [['easy', 'Easy'], ['normal', 'Normal'], ['hard', 'Hard']], level, fight: (b, l = level) => { try { localStorage.setItem(LEVEL_KEPT, l); } catch { /* nowhere to keep it */ } track('mode_chosen', { mode: 'boss' }); location.search = `?sandbox&boss&level=${l}`; }, back: () => page('main'), hear: (what) => sound?.cue('menu', { set: SET.menu, what: what === 'choose' ? 'start' : what === 'no' ? 'back' : what }) });
+  if (menu) bossSelect = createBossSelect({ root: lobby, bosses: BOSSES, levels: [['easy', '简单'], ['normal', '普通'], ['hard', '困难']], level, fight: (b, l = level) => { try { localStorage.setItem(LEVEL_KEPT, l); } catch { /* nowhere to keep it */ } track('mode_chosen', { mode: 'boss' }); location.search = `?sandbox&boss&level=${l}`; }, back: () => page('main'), hear: (what) => sound?.cue('menu', { set: SET.menu, what: what === 'choose' ? 'start' : what === 'no' ? 'back' : what }) });
   lab.bossSelect = bossSelect;
   showDevice();
   // (what the menu shows follows what is going on with the other player)
@@ -1677,7 +1815,7 @@ if (!capture) {
       // a rival has come while the wait was being spent practising: the match begins over the practice, from its
       // first round, whatever was going on (a menu up, the game stopped)
       warming = false;
-      seekSay('Your rival is here', 3200);
+      seekSay('对手已就位', 3200);
       if (paused) setPaused(false);
       if (menu?.shown) shut();
       input.hush = true; duel.forget();
@@ -1689,7 +1827,7 @@ if (!capture) {
       fromTitle(); input.hush = true;
       begun = true; paused = false; pauseEl.hidden = true;
       title.classList.add('gone'); setTimeout(() => { if (begun) title.hidden = true; }, 1400);
-      dom.requestPointerLock?.()?.catch?.(() => {});
+      grabMouse();
       run();
     } else if (begun && s.phase === 'idle' && s.why) {
       // the duel ended under them: back to the title, which says why
@@ -1703,12 +1841,14 @@ if (!capture) {
   document.addEventListener('visibilitychange', () => { shown = !document.hidden; if (music) music.hidden = document.hidden; if (document.hidden) setPaused(true); else run(); });
   document.addEventListener('pointerlockchange', () => {
     const now = document.pointerLockElement === dom;
+    if (touch.enabled) { locked = now; return; }
     if (locked && !now && !byPad) setPaused(true);
     // (against another player nothing stops: the menu is only laid over the fight, and goes when the mouse is taken up)
     if (menu && begun && net?.playing) { if (locked && !now) page('pause'); else if (now && menu.shown) shut(); }
     locked = now; if (now) byPad = false; told();
   });
   addEventListener('keydown', (e) => {
+    if (mobileOnly) return;
     useDevice('keys');
     if (e.code === 'KeyH') hint.classList.toggle('off');
     if (!begun) { if (titleOn) { if (menu.key(e)) e.preventDefault(); } else if (!['F11', 'F12'].includes(e.code) && !e.ctrlKey && !e.metaKey && !e.altKey) start(false); return; }
@@ -1726,10 +1866,20 @@ if (!capture) {
   // (the book of spells up: a click takes what is pointed at, or brings up the wheel of keys to ask which key if it
   // has none, and on that wheel chooses the key; the right button held on a spell holds that wheel up, is never mind
   // to one that is asking, and off any spell puts the book away; none of them is a cast)
-  addEventListener('mousedown', (e) => { if (book?.shown && begun && !paused && !menu?.shown && e.button !== 1) { if (e.button !== 2) takeUp(book.take()); else if (book.asking) book.refuse(); else if (book.pointed >= 0 || book.wheeled) wheelHeld = true; else takeUp(book.drop()); spells.release(); } });
-  addEventListener('mouseup', (e) => { if (e.button === 2) wheelHeld = false; else if (e.button === 0 && book?.shown && begun) takeUp(book.lift()); });
+  addEventListener('mousedown', (e) => { if (!touch.enabled && book?.shown && begun && !paused && !menu?.shown && e.button !== 1) { if (e.button !== 2) takeUp(book.take()); else if (book.asking) book.refuse(); else if (book.pointed >= 0 || book.wheeled) wheelHeld = true; else takeUp(book.drop()); spells.release(); } });
+  addEventListener('mouseup', (e) => { if (e.button === 2) wheelHeld = false; else if (!touch.enabled && e.button === 0 && book?.shown && begun) takeUp(book.lift()); });
   addEventListener('blur', () => { wheelHeld = false; });
-  addEventListener('mousedown', () => { useDevice('keys'); if (!begun) { if (!titleOn) start(false); } else if (paused) { if (!menu) { dom.requestPointerLock?.()?.catch?.(() => {}); setPaused(false); } } else if (!locked && !menu?.shown && !testing) dom.requestPointerLock?.()?.catch?.(() => {}); });
+  addEventListener('mousedown', () => { if (touch.enabled) return; useDevice('keys'); if (!begun) { if (!titleOn) start(false); } else if (paused) { if (!menu) { grabMouse(); setPaused(false); } } else if (!locked && !menu?.shown) grabMouse(); });
+  title.addEventListener('click', () => { if (touch.enabled && ready && !titleOn) { useDevice('touch'); start(false); } });
+  resume.addEventListener('click', () => { if (touch.enabled && paused && !menu) setPaused(false); });
+  touchPause = () => { if (net?.playing || versusNet?.playing) { if (menu) page('pause'); } else setPaused(true); };
+  touch.onEnable = () => {
+    input.lockable = false;
+    if (document.pointerLockElement === dom) document.exitPointerLock?.();
+    useDevice('touch');
+    if (menu?.shown) menu.draw();
+  };
+  touch.onUse = () => useDevice('touch');
   // A pad, looked at every frame, even while the game is stopped: any of its buttons says it is what is in hand; in a
   // menu its d-pad or left stick moves, its bottom button chooses and its right one goes back; and Start stops the
   // game and starts it again (against another player, lays the menu over the fight and takes it off).
@@ -1760,9 +1910,9 @@ if (!capture) {
     was.start = startDown; was.south = south; was.east = east;
     requestAnimationFrame(padWatch);
   };
-  requestAnimationFrame(padWatch);
+  if (!mobileOnly && !testing && !q.has('nopad')) requestAnimationFrame(padWatch);
   // (with a pad plugged in, they are told it can begin the game too)
-  addEventListener('gamepadconnected', () => { if (!testing && !handsAsking && !handsWhy) begin.textContent = 'Click, or press any button, to begin'; });
+  if (!mobileOnly) addEventListener('gamepadconnected', () => { if (!testing && !handsAsking && !handsWhy) begin.textContent = '点击或按任意手柄键开始'; });
   // Patch may ask for less to be drawn on a PC that struggles: it lowers the pixel ratio the page sees, so the view is fitted again
   window.patch?.addEventListener?.('qualitychange', () => { renderer.setPixelRatio(Math.min(devicePixelRatio, grade.ratio) * grade.scale); fitView(); });
   // ready: the bar is full, and they are asked to begin

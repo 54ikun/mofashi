@@ -62,8 +62,8 @@ try {
   await p.waitForTimeout(900);
   await f.evaluate(() => window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyP', key: 'p', bubbles: true })));
   await p.waitForTimeout(600);
-  const menu = await f.evaluate(() => { const l = document.getElementById('lobby'); return l.hidden || l.classList.contains('gone') ? null : [...l.querySelectorAll('button')].map((x) => x.textContent).join(' | '); });
-  check(menu === 'Resume | Controls | Settings | Leave to the title', 'P stops it, with its menu', menu ?? 'no menu');
+  const menu = await f.evaluate(() => { const l = document.getElementById('lobby'); return l.hidden || l.classList.contains('gone') ? null : [...l.querySelectorAll('button[data-do]')].map((x) => x.dataset.do).join(' | '); });
+  check(menu === 'resume | controls | settings | leave', 'P stops it, with its menu', menu ?? 'no menu');
   await f.click('#lobby button[data-do="leave"]');
   await p.waitForTimeout(1500);
   f = await (async () => { for (let i = 0; i < 200; i++) { for (const x of p.frames()) { if (await x.evaluate(() => Boolean(window.lab?.ready && window.lab.duel && document.querySelector('#lobby button[data-do="practise"]'))).catch(() => false)) return x; } await p.waitForTimeout(300); } throw new Error('the title never came back'); })();

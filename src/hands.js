@@ -9,6 +9,7 @@
 // A fist, or a hand at rest, is nothing: only a finger held out straight with the others folded is pointing.
 import * as THREE from 'three';
 import { shadowed } from './air.js';
+import { HAND_MOVES } from './spells.js';
 
 // (each finger: its knuckle, its two joints, its tip)
 const FINGERS = [[5, 6, 7, 8], [9, 10, 11, 12], [13, 14, 15, 16], [17, 18, 19, 20]];
@@ -95,7 +96,7 @@ export async function createHands({ camera, spells, cleave, scene = null, air = 
   const view = document.createElement('canvas'); view.width = VW; view.height = VH; view.id = 'hands-view';
   view.style.cssText = `position:fixed;${at}:${edge};bottom:${edge};width:${wide};aspect-ratio:${VW}/${VH};border-radius:${big ? '1vw' : '10px'};border:${big ? '0.18vw solid rgba(241,217,164,.85)' : '1px solid rgba(241,217,164,.55)'};background:#110c22;z-index:6;opacity:${big ? 1 : 0.92};box-shadow:0 0.4vw 1.6vw rgba(0,0,0,.45)`;
   const word = document.createElement('div'); word.id = 'hands-word';
-  word.style.cssText = `position:fixed;${at}:${edge};width:${wide};text-align:center;font:italic ${big ? 'calc(var(--hands-w, 36vw) * 0.047)' : '15px'} Palatino,"Book Antiqua",serif;color:#f1d9a4;text-shadow:0 1px 4px #000,0 0 12px rgba(0,0,0,.6);z-index:6`;
+  word.style.cssText = `position:fixed;${at}:${edge};width:${wide};text-align:center;font:italic ${big ? 'calc(var(--hands-w, 36vw) * 0.047)' : '15px'} Palatino,"Book Antiqua","Noto Serif CJK SC","Songti SC",SimSun,serif;color:#f1d9a4;text-shadow:0 1px 4px #000,0 0 12px rgba(0,0,0,.6);z-index:6`;
   // (the words sit on top of the picture, whatever shape it has. A wide camera's picture is shown taller than it is, three
   // high to four wide, by leaving off its sides: `part` of its width is shown, about wherever they are in it (`centre`,
   // as the mirror shows it), which is where the hand's room is, so the hand is not what is left off)
@@ -103,13 +104,13 @@ export async function createHands({ camera, spells, cleave, scene = null, air = 
   const fit = (shape) => { const ratio = big ? Math.max(shape, 0.75) : shape; part = shape / ratio; VH = Math.round(VW * ratio); view.height = VH; view.style.aspectRatio = `${VW}/${VH}`; word.style.bottom = big ? `calc(${edge} + var(--hands-w, 36vw) * ${ratio} + 0.9vw)` : `${VH + 24}px`; };
   fit(9 / 16);
   // (the Cleave's own line of what to do is for a mouse or a pad: here the words over the corner picture say it)
-  const hush = document.createElement('style'); hush.textContent = '#cut-tip{display:none!important}#spells .spell i{display:none}#spells .spell[data-move]::after{content:attr(data-move);position:absolute;left:50%;top:100%;transform:translateX(-50%);margin-top:calc(var(--s)*0.12);width:calc(var(--s)*1.1);text-align:center;color:#f6ead0;font:calc(var(--s)*0.19)/1.12 Palatino Linotype,Book Antiqua,Palatino,Georgia,serif;letter-spacing:0.06em;text-transform:uppercase;text-shadow:0 0 0.5vh rgba(8,5,20,0.95),0 0.1vh 0.2vh rgba(8,5,20,0.9)}#spells .spell.on[data-move]::after{color:#fff6dc;text-shadow:0 0 0.9vh var(--c),0 0 0.5vh rgba(8,5,20,0.9)}#spells .name{margin-top:calc(var(--s)*0.82)}body.menued #hands-view,body.menued #hands-word,body.titled #hands-view,body.titled #hands-word,body.booked #hands-view,body.booked #hands-word,body.waiting #hands-view,body.waiting #hands-word{visibility:hidden}';
+  const hush = document.createElement('style'); hush.textContent = '#cut-tip{display:none!important}#spells .spell i{display:none}#spells .spell[data-move]::after{content:attr(data-move);position:absolute;left:50%;top:100%;transform:translateX(-50%);margin-top:calc(var(--s)*0.12);width:calc(var(--s)*1.1);text-align:center;color:#f6ead0;font:calc(var(--s)*0.19)/1.12 Palatino Linotype,Book Antiqua,Palatino,Georgia,"Noto Serif CJK SC","Songti SC",SimSun,serif;letter-spacing:0.06em;text-transform:uppercase;text-shadow:0 0 0.5vh rgba(8,5,20,0.95),0 0.1vh 0.2vh rgba(8,5,20,0.9)}#spells .spell.on[data-move]::after{color:#fff6dc;text-shadow:0 0 0.9vh var(--c),0 0 0.5vh rgba(8,5,20,0.9)}#spells .name{margin-top:calc(var(--s)*0.82)}body.menued #hands-view,body.menued #hands-word,body.titled #hands-view,body.titled #hands-word,body.booked #hands-view,body.booked #hands-word,body.waiting #hands-view,body.waiting #hands-word{visibility:hidden}';
   // (and the line of controls stands beside the picture, not under it)
   if (big && at === 'left') hush.textContent += '#hint{left:auto;right:3vh;transform:none;text-align:right;max-width:calc(100vw - var(--hands-w, 36vw) - 10vh)}';
   document.body.append(view, word); document.head.append(hush);
   const pen = view.getContext('2d');
   const say = (t) => { if (word.textContent !== t) word.textContent = t; };
-  say('Asking for the camera');
+  say('正在请求摄像头权限');
 
   let tracker = null, video = null, finder = null, stream = null, gpu = null;
   // (for the game's numbers, said by main.js when the hands are put away: what was cast by hand, how many begun were
@@ -117,7 +118,7 @@ export async function createHands({ camera, spells, cleave, scene = null, air = 
   const tally = { cleave: 0, smite: 0, explosion: 0, zenith: 0, vermilion: 0, gaze: 0, put_away: 0 };
   let onFor = 0, ranAt = 0;
   // (under each spell on the bar, the move that begins it)
-  const MOVES = { [cleaveAt]: 'Point', [smiteAt]: 'Fist up', [blastAt]: 'Fist low', [sunAt]: 'Open hand up', [redAt]: 'Flick', [gazeAt]: 'Two fingers' };
+  const MOVES = { [cleaveAt]: HAND_MOVES.cleave, [smiteAt]: HAND_MOVES.smite, [blastAt]: HAND_MOVES.explosion, [sunAt]: HAND_MOVES.zenith, [redAt]: HAND_MOVES.vermilion, [gazeAt]: HAND_MOVES.gaze };
   const moves = (on) => { document.querySelectorAll('#spells .row .spell').forEach((it, slot) => { const m = on ? MOVES[spells.bar?.[slot]] : null; if (m) it.dataset.move = m; else delete it.dataset.move; }); };
   moves(true);
   const gone = () => { view.remove(); word.remove(); hush.remove(); moves(false); };
@@ -143,7 +144,7 @@ export async function createHands({ camera, spells, cleave, scene = null, air = 
     err.hands ??= { NotAllowedError: 'refused', SecurityError: 'refused', NotFoundError: 'none', OverconstrainedError: 'none', NotReadableError: 'busy', AbortError: 'busy' }[err.name] ?? 'failed';
     throw err;
   }
-  say('Hold a hand up');
+  say('请举起一只手');
 
   // ---- the hand, as the game has it ----
   const hand = { seen: false, doing: 'rest', nip: 0, u: 0, v: 0, pu: 0, pv: 0, side: 1, right: true, body: null, lost: 9, cost: 0, runs: 0, found: 0 };
@@ -396,12 +397,12 @@ export async function createHands({ camera, spells, cleave, scene = null, air = 
       // (thrown where it was aimed before the arm came through)
       if (!spear.sun) steer(spear.was[0][1], spear.was[0][2]);
       tally[spear.sun ? 'zenith' : 'smite']++;
-      spells.release(); spear.held = false; spear.spent = true; fistSpent = true; sunSpent = true; spear.letAt = performance.now(); say('Thrown'); return;
+      spells.release(); spear.held = false; spear.spent = true; fistSpent = true; sunSpent = true; spear.letAt = performance.now(); say('已投出'); return;
     }
     // (put away: lowered, opened or gone, with no throw in it)
     spear.slack = (!hand.seen || hand.pv < SPEAR.low || (!spear.sun && g === 'open')) && !fast ? spear.slack + dt : 0;
-    if (spear.slack > (spear.sun ? 0.6 : 0.4)) { tally.put_away++; spells.broken(0.2); spells.aimAt(null); spear.aiming = false; spear.held = false; spear.spent = true; fistSpent = true; sunSpent = true; spear.why = 'put away'; say('Put away'); return; }
-    say(spear.sun ? 'Look where it goes, then throw' : 'Tilt to aim, then throw');
+    if (spear.slack > (spear.sun ? 0.6 : 0.4)) { tally.put_away++; spells.broken(0.2); spells.aimAt(null); spear.aiming = false; spear.held = false; spear.spent = true; fistSpent = true; sunSpent = true; spear.why = 'put away'; say('已收起'); return; }
+    say(spear.sun ? '看向目标，再投出' : '倾斜拳头瞄准，再投出');
   };
 
   // ---- the Explosion: a fist held before the chest gathers it, and the hand opened lets it go ----
@@ -413,13 +414,13 @@ export async function createHands({ camera, spells, cleave, scene = null, air = 
   const gathering = (dt) => {
     const g = hand.seen ? hand.doing : 'none', c = spells.blast?.charge ?? 0;
     // (the hand opened: it goes, as great as it has grown; before it is anything, it comes to nothing)
-    if (hand.seen && (g === 'open' || hand.raw === 'open')) { tally[c >= BLAST.least ? 'explosion' : 'put_away']++; spells.release(); burst.held = false; burst.why = c >= BLAST.least ? 'let go' : 'nothing'; say(c >= BLAST.least ? 'Let go' : 'Put away'); return; }
+    if (hand.seen && (g === 'open' || hand.raw === 'open')) { tally[c >= BLAST.least ? 'explosion' : 'put_away']++; spells.release(); burst.held = false; burst.why = c >= BLAST.least ? 'let go' : 'nothing'; say(c >= BLAST.least ? '已释放' : '已收起'); return; }
     // (raised to the head while it is still nothing: it was the Spear that was meant)
     if (g === 'fist' && hand.pv > SPEAR.up && c < BLAST.least) { spells.broken(0); burst.held = false; burst.why = 'raised'; return; }
     // (the fist undone with no opening in it, or gone: put away)
     burst.slack = g !== 'fist' ? burst.slack + dt : 0;
-    if (burst.slack > 0.5) { tally.put_away++; spells.broken(0.2); burst.held = false; fistSpent = true; burst.why = 'put away'; say('Put away'); return; }
-    say(c >= 1 ? 'Open your hand' : 'Hold, then open your hand');
+    if (burst.slack > 0.5) { tally.put_away++; spells.broken(0.2); burst.held = false; fistSpent = true; burst.why = 'put away'; say('已收起'); return; }
+    say(c >= 1 ? '张开手掌' : '保持握拳蓄力，再张开手掌');
   };
 
   // ---- the Gaze: two fingers held up lift him, the hand moved aims it, a fist bears down ----
@@ -444,7 +445,7 @@ export async function createHands({ camera, spells, cleave, scene = null, air = 
     if (!stare.cast) tally.put_away++;
     spells.aimAt(null); walker.aloft = null; walker.pitch = stare.pitch; stare.step = 'idle';
     // (and the spell that was in hand before it is in hand again: the Gaze's mark does not lie about the meadow after)
-    if (spells.selected === gazeAt && stare.spell != null && stare.spell !== gazeAt) spells.select(stare.spell); stare.falling = true; stare.why = why; say('Put away');
+    if (spells.selected === gazeAt && stare.spell != null && stare.spell !== gazeAt) spells.select(stare.spell); stare.falling = true; stare.why = why; say('已收起');
   };
   const gazing = (dt) => {
     // (held out: two fingers, or the whole hand open; either aims it)
@@ -472,8 +473,8 @@ export async function createHands({ camera, spells, cleave, scene = null, air = 
       camera.updateMatrixWorld(); camera.getWorldDirection(gF); gF.y = 0; gF.normalize(); gR.crossVectors(gF, camera.up).normalize();
       const w = walker.feet, side = GAZE.side * stare.u, dist = (GAZE.near + GAZE.far) / 2 + ((GAZE.far - GAZE.near) / 2) * stare.v, x = w.x + gF.x * dist + gR.x * side, z = w.z + gF.z * dist + gR.z * side;
       spells.aimAt(gTo.set(x, ground ? ground(x, z) : w.y, z).sub(camera.position).normalize());
-      if (fist && gaze.marking && stare.t > 0.6) { tally.gaze++; stare.cast = true; spells.press(); stare.step = 'crush'; stare.t = 0; stare.slack = 0; say('Open your hand to stop'); }
-      else say('Move your hand to aim, then make a fist');
+      if (fist && gaze.marking && stare.t > 0.6) { tally.gaze++; stare.cast = true; spells.press(); stare.step = 'crush'; stare.t = 0; stare.slack = 0; say('张开手掌停止施法'); }
+      else say('移动手掌瞄准，再握拳');
     } else if (stare.step === 'crush') {
       // (for as long as the fist is held, which can only be so long: the game shuts them itself then)
       stare.slack = fist ? 0 : stare.slack + dt;
@@ -483,7 +484,7 @@ export async function createHands({ camera, spells, cleave, scene = null, air = 
       stare.over *= Math.exp(-dt * 3); hang();
       if (open) { stare.step = 'aim'; stare.t = 0; }
       else if (!fist && stare.t > 0.5 && (!hand.seen || stare.none > 0.3)) letDown('let down');
-      else say('Open your hand to aim again, or lower it');
+      else say('张开手掌重新瞄准，或放下手掌');
     }
   };
 
@@ -506,20 +507,20 @@ export async function createHands({ camera, spells, cleave, scene = null, air = 
       // (the line just let go lies there, as the mouse leaves it: a tap cuts it, and the hand gives that tap itself)
       if (ph === 'aim' && cutNext) { cutNext = false; if (cleave.laid > 0) { tally.cleave++; spells.press(); tap = 2; return; } }
       if (ph === 'aim') {
-        if (g === 'pinch') { spells.press(); away = 0; say('Drag, and let go to cut'); }
+        if (g === 'pinch') { spells.press(); away = 0; say('捏住并拖动，松开斩击'); }
         // (an open hand puts it away at once; a hand at rest, or gone from the picture, after a moment)
-        else { away = g === 'open' ? away + dt * 2.5 : g === 'point' ? 0 : away + dt; if (away > 1) { tally.put_away++; cleave.cancel(); away = 0; say('Point to bring out the cut'); } else say('Pinch to draw the cut'); }
+        else { away = g === 'open' ? away + dt * 2.5 : g === 'point' ? 0 : away + dt; if (away > 1) { tally.put_away++; cleave.cancel(); away = 0; say('伸出食指准备斩击'); } else say('捏合手指绘制斩线'); }
       } else if (g !== 'pinch') { spells.release(); spent = true; cutNext = true; }
       return;
     }
     if (ph !== 'idle') return;
     // (Vermilion: a flick, and one light leaves, at where they look)
-    if (flick && redAt >= 0) { tally.vermilion++; if (spells.selected !== redAt) spells.select(redAt); spells.press(); tap = 2; say('Flick again'); return; }
+    if (flick && redAt >= 0) { tally.vermilion++; if (spells.selected !== redAt) spells.select(redAt); spells.press(); tap = 2; say('再甩一次手腕'); return; }
     // (the Spear: a fist held up by the head a moment. After a throw, not again until the fist has been let down or opened)
     if (!(g === 'fist' && hand.pv > SPEAR.up)) { spear.spent = false; spear.up = 0; }
     else if (!spear.spent && smiteAt >= 0) {
       spear.up += dt;
-      if (spear.up > 0.15) { if (spells.selected !== smiteAt) spells.select(smiteAt); spells.press(); spear.held = true; spear.sun = false; spear.up = 0; spear.falls = 0; spear.level = 0; spear.lean0 = hand.lean ?? 0; spear.tip0 = hand.tip ?? 0; spear.yaw = 0; spear.pitch = 0; spear.was.length = 0; spear.base = hand.span || 0; spear.top = hand.pv; spear.slack = 0; spear.fastAt = -1e9; spear.why = ''; say('Throw it'); }
+      if (spear.up > 0.15) { if (spells.selected !== smiteAt) spells.select(smiteAt); spells.press(); spear.held = true; spear.sun = false; spear.up = 0; spear.falls = 0; spear.level = 0; spear.lean0 = hand.lean ?? 0; spear.tip0 = hand.tip ?? 0; spear.yaw = 0; spear.pitch = 0; spear.was.length = 0; spear.base = hand.span || 0; spear.top = hand.pv; spear.slack = 0; spear.fastAt = -1e9; spear.why = ''; say('投出雷矛'); }
       return;
     }
     // (Zenith: an open hand held still up by the head a moment. After a throw, not again until it has been let down
@@ -527,26 +528,26 @@ export async function createHands({ camera, spells, cleave, scene = null, air = 
     if (!(g === 'open' && hand.pv > SPEAR.up)) { sunSpent = false; sunUp = 0; }
     else if (!sunSpent && sunAt >= 0 && (hand.quick ?? 0) < BLAST.still && performance.now() - spear.letAt > 1000 && !spells.zenith?.busy) {
       sunUp += dt;
-      if (sunUp > 0.4) { if (spells.selected !== sunAt) spells.select(sunAt); spells.press(); spear.held = true; spear.sun = true; sunUp = 0; spear.falls = 0; spear.was.length = 0; spear.base = hand.span || 0; spear.top = hand.pv; spear.slack = 0; spear.fastAt = -1e9; spear.why = ''; say('Look where it goes, then throw'); }
+      if (sunUp > 0.4) { if (spells.selected !== sunAt) spells.select(sunAt); spells.press(); spear.held = true; spear.sun = true; sunUp = 0; spear.falls = 0; spear.was.length = 0; spear.base = hand.span || 0; spear.top = hand.pv; spear.slack = 0; spear.fastAt = -1e9; spear.why = ''; say('看向目标，再投出'); }
       return;
     }
     // (the Gaze: two fingers held up a moment, with nothing else in hand)
     if (hand.seen && hand.two && g !== 'point' && g !== 'pinch' && gazeAt >= 0 && gaze && walker && !gaze.busy) {
       stare.up += dt;
-      if (stare.up > GAZE.wait) { Object.assign(stare, { step: 'aim', t: 0, up: 0, from: walker.feet.y, k: 0, over: 0, zero: null, kept: false, tu: 0, tv: 0, u: 0, v: 0, slack: 0, none: 0, pitch: walker.pitch, spell: spells.selected, falling: false, cast: false, why: '' }); if (spells.selected !== gazeAt) spells.select(gazeAt); stare.was.length = 0; say('Move your hand to aim, then make a fist'); }
+      if (stare.up > GAZE.wait) { Object.assign(stare, { step: 'aim', t: 0, up: 0, from: walker.feet.y, k: 0, over: 0, zero: null, kept: false, tu: 0, tv: 0, u: 0, v: 0, slack: 0, none: 0, pitch: walker.pitch, spell: spells.selected, falling: false, cast: false, why: '' }); if (spells.selected !== gazeAt) spells.select(gazeAt); stare.was.length = 0; say('移动手掌瞄准，再握拳'); }
       return;
     } else stare.up = 0;
     // (the Explosion: a fist held still before the chest a moment. After any fist's spell, not until the fist has been undone)
     if (g !== 'fist') fistSpent = false;
     if (g === 'fist' && hand.pv < BLAST.low && !fistSpent && blastAt >= 0 && (hand.quick ?? 0) < BLAST.still) {
       burst.down += dt;
-      if (burst.down > BLAST.wait && !spells.blast?.busy) { if (spells.selected !== blastAt) spells.select(blastAt); spells.press(); burst.held = true; burst.down = 0; burst.slack = 0; burst.why = ''; say('Hold, then open your hand'); }
+      if (burst.down > BLAST.wait && !spells.blast?.busy) { if (spells.selected !== blastAt) spells.select(blastAt); spells.press(); burst.held = true; burst.down = 0; burst.slack = 0; burst.why = ''; say('保持握拳蓄力，再张开手掌'); }
       return;
     } else burst.down = 0;
     // (after a cut the brush does not come out again until the hand has stopped pointing: or time would stop again at once)
     if (g !== 'point' && g !== 'pinch') spent = false;
     if (g === 'point' && !spent && !hand.cocked) { if (spells.selected !== cleaveAt) spells.select(cleaveAt); spells.press(); tap = 2; away = 0; }
-    else say(g === 'none' ? 'Hold a hand up' : hand.cocked && redAt >= 0 ? 'Flick' : redAt >= 0 ? (gazeAt >= 0 ? 'Point, two fingers, fist, open hand or flick' : 'Point, fist, open hand or flick') : sunAt >= 0 ? 'Point: cut. Fist up: spear. Fist low: explosion. Open hand up: sun' : blastAt >= 0 ? 'Point: cut. Fist up: spear. Fist low: explosion' : smiteAt >= 0 ? 'Point to cut. Raise a fist for the spear' : 'Point to bring out the cut');
+    else say(g === 'none' ? '请举起一只手' : hand.cocked && redAt >= 0 ? '甩动手腕' : redAt >= 0 ? (gazeAt >= 0 ? '伸食指、伸双指、握拳、张掌或甩腕' : '伸食指、握拳、张掌或甩腕') : sunAt >= 0 ? '伸食指：裂斩；举拳：宙斯之矛；压低拳头：爆破；举掌：天顶之日' : blastAt >= 0 ? '伸食指：裂斩；举拳：宙斯之矛；压低拳头：爆破' : smiteAt >= 0 ? '伸食指准备裂斩，举拳召唤宙斯之矛' : '伸出食指准备斩击');
   };
 
   return {

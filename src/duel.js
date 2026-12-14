@@ -61,15 +61,15 @@ export const RULES = {
 // Rules being tried against one another: each is the rules above with a thing or two changed. Whoever makes a room
 // picks one, and both players have it (net.js); the page shows which.
 export const SETS = {
-  now: { name: 'As now' },
+  now: { name: 'As now', label: '当前规则' },
   // (what is played for now: the small ring, and lightning in it)
-  duel: { name: 'Ring + lightning', arena: { r: 15, shown: true }, spark: { on: true } },
-  ring: { name: 'Small ring', arena: { r: 15, shown: true } },
-  fade: { name: 'Fading fire', fire: { peak: 0.45, fade: 0.8 } },
-  spark: { name: 'Lightning', spark: { on: true } },
+  duel: { name: 'Ring + lightning', label: '小擂台＋闪电', arena: { r: 15, shown: true }, spark: { on: true } },
+  ring: { name: 'Small ring', label: '小擂台', arena: { r: 15, shown: true } },
+  fade: { name: 'Fading fire', label: '火焰衰减', fire: { peak: 0.45, fade: 0.8 } },
+  spark: { name: 'Lightning', label: '闪电', spark: { on: true } },
   // (an explosion to open with: too wide and too soon to be walked out of from its middle, so it has to be dashed out
   // of; and whoever set it goes on at their own pace, and may have fire grown by the time the other lands)
-  blast: { name: 'Big blast', blast: { gather: 1.0, radius: 5.5, slow: 1, free: true } },
+  blast: { name: 'Big blast', label: '强化爆破', blast: { gather: 1.0, radius: 5.5, slow: 1, free: true } },
 };
 const GUST = { you: [0.75, 0.95, 1], foe: [1, 0.7, 0.95] }, FIRE = { you: [1, 1, 1], foe: [1.0, 0.5, 0.95] }, GLOW = { you: '#ff8a2c', foe: '#ff5cc8' }, WARD = { you: '#7fd8ff', foe: '#ff9ae0' }, SPARK = { you: [0.62, 0.78, 1], foe: [1, 0.6, 0.95] }, CHARGED = { you: '#9fc6ff', foe: '#ff9aea' };
 
@@ -101,7 +101,7 @@ export function createDuel({ world, air, fx, scene, camera, walker, staff, me, o
   const you = wizardOf('you', me), foe = wizardOf('foe', other), both = [you, foe];
   you.against = foe; foe.against = you;
   const bolts = [];
-  const game = { phase: 'ready', t: 0, round: 1, won: { you: 0, foe: 0 }, said: '', shake: 0, white: 0, hurt: 0, hitMark: 0, heard: [], rival: null, set: 'now', rules: SETS.now.name };
+  const game = { phase: 'ready', t: 0, round: 1, won: { you: 0, foe: 0 }, said: '', shake: 0, white: 0, hurt: 0, hitMark: 0, heard: [], rival: null, set: 'now', rules: SETS.now.name, rulesLabel: SETS.now.label };
   // (the other player, when there is one: how to tell them things, the room's clock, and what they last said of themselves)
   let net = null, clock = 0, boltN = 0, stateN = 0, bitUntil = 0, frostOwed = 0, frostSaid = 0, stateSaid = 0;
   // (what tells you a spell has landed; kept, too, for whoever checks it without ears)
@@ -643,7 +643,7 @@ export function createDuel({ world, air, fx, scene, camera, walker, staff, me, o
   function use(key) {
     const set = SETS[key] ? key : 'duel';
     for (const k of Object.keys(RULES)) Rl[k] = typeof RULES[k] === 'object' ? { ...RULES[k], ...(SETS[set][k] ?? {}) } : RULES[k];
-    game.set = set; game.rules = SETS[set].name;
+    game.set = set; game.rules = SETS[set].name; game.rulesLabel = SETS[set].label;
     walker.kit = Rl.move;
     hem();
   }
@@ -728,7 +728,7 @@ export function createDuel({ world, air, fx, scene, camera, walker, staff, me, o
      *  match is won, with when by that clock the next one's first round begins }. */
     online(link) {
       net = { ...link, last: null, overAt: 0, blown: false };
-      foe.remote = true; game.rival = link.rival ?? 'Rival';
+      foe.remote = true; game.rival = link.rival ?? '对手';
       if (link.set) use(link.set);
       game.won.you = game.won.foe = 0; game.round = 1; game.phase = 'ready'; game.t = 0; boltN = 0; frostOwed = 0;
       stand();

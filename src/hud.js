@@ -94,8 +94,9 @@ const el = (tag, at, to) => { const e = document.createElementNS(NS, tag); for (
  * (`key`: what the bead says, as `KEYS` has them; null, and there is no bead). `i`: its place among all the spells.
  * The spell bar is a row of them, and the book of spells (book.js) is made of the same ones.
  */
-export function medallion(s, i, art = 'ui/', key = KEYS[i]) {
-  const it = document.createElement('div');
+export function medallion(s, i, art = 'ui/', key = KEYS[i], interactive = false) {
+  const it = document.createElement(interactive ? 'button' : 'div');
+  if (interactive) { it.type = 'button'; it.setAttribute('aria-label', s.displayName ?? s.name); }
   it.className = 'spell'; it.style.setProperty('--c', s.colour);
   const svg = el('svg', { viewBox: '-20 -20 40 40' }, null);
   el('circle', { r: 18.6, class: 'disc' }, svg);
@@ -131,21 +132,21 @@ export function spellBar(box, spells, art = 'ui/', bar = spells.slice(0, KEYS.le
   let items = [], on = [], now = -1, told = 0;
   const lay = (to) => {
     // (only a key whose spell has changed is made again: the rest stay as they are)
-    to.forEach((i, slot) => { if (on[slot] === i) return; const it = medallion(spells[i], i, art, KEYS[slot]); if (items[slot]) row.replaceChild(it, items[slot]); else row.appendChild(it); items[slot] = it; });
+    to.forEach((i, slot) => { if (on[slot] === i) return; const it = medallion(spells[i], i, art, KEYS[slot], true); it.dataset.spellSlot = slot; if (items[slot]) row.replaceChild(it, items[slot]); else row.appendChild(it); items[slot] = it; });
     // (and a key there is no longer anything on has no medallion)
     while (items.length > to.length) items.pop().remove();
     on = [...to];
-    items[on.indexOf(now)]?.classList.add('on');
+    items.forEach((it, slot) => { it.classList.toggle('on', on[slot] === now); it.setAttribute('aria-pressed', String(on[slot] === now)); });
   };
   lay(bar);
   return {
     select(i) {
       if (i === now) return;
       const was = items[on.indexOf(now)];
-      if (was) { was.classList.remove('on'); was.style.removeProperty('--g'); }
+      if (was) { was.classList.remove('on'); was.removeAttribute('aria-pressed'); was.style.removeProperty('--g'); }
       now = i; told = 0;
-      items[on.indexOf(i)]?.classList.add('on');
-      name.textContent = spells[i]?.name ?? ''; name.style.setProperty('--c', spells[i]?.colour ?? '#fff');
+      items[on.indexOf(i)]?.classList.add('on'); items[on.indexOf(i)]?.setAttribute('aria-pressed', 'true');
+      name.textContent = spells[i]?.displayName ?? spells[i]?.name ?? ''; name.style.setProperty('--c', spells[i]?.colour ?? '#fff');
       // (the name is written afresh each time, so that it is seen to change)
       name.classList.remove('in'); void name.offsetWidth; name.classList.add('in');
     },

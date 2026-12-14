@@ -29,6 +29,12 @@ const SETS = {
 export const GRADES = ['high', 'medium', 'low', 'lowest'];
 /** Those Settings offers (the least is only found, where a machine needs it, or asked for in the address). */
 export const CHOICES = ['high', 'medium', 'low'];
+/** Display only: the English identifiers are used in settings and URL parameters. */
+const GRADE_LABELS = { auto: '自动', high: '高', medium: '中', low: '低', lowest: '最低' };
+export const gradeLabel = (name) => {
+  const custom = name.endsWith('*');
+  return `${GRADE_LABELS[custom ? name.slice(0, -1) : name] ?? name}${custom ? '（自定义）' : ''}`;
+};
 /** What a measure is made of. */
 export const gradeNamed = (name) => ({ name, ...(SETS[name] ?? SETS.high) });
 

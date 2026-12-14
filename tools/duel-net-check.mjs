@@ -239,12 +239,12 @@ try {
   // B leaves: A is told, and is back at the title
   // A lets the mouse go in the middle of the duel (P, as Esc does): the menu is over the fight, and the fight goes on
   const key = (x, code) => x.f.evaluate((code) => dispatchEvent(new KeyboardEvent('keydown', { code })), code);
-  const menuOf = (x) => x.f.evaluate(() => (document.querySelector('#lobby').hidden || document.querySelector('#lobby').classList.contains('gone') ? '' : [...document.querySelectorAll('#lobby button')].map((b) => b.textContent).join(' | ')));
+  const menuOf = (x) => x.f.evaluate(() => (document.querySelector('#lobby').hidden || document.querySelector('#lobby').classList.contains('gone') ? '' : [...document.querySelectorAll('#lobby button[data-do]')].map((b) => b.dataset.do).join(' | ')));
   await key(A, 'KeyP'); await sleep(300);
   const t0 = await A.f.evaluate(() => ({ now: window.lab.air.uniforms.uNow.value * 1000 }));
   await sleep(700);
   const t1 = await A.f.evaluate(() => ({ now: window.lab.air.uniforms.uNow.value * 1000, phase: window.lab.net.state.phase, at: [window.lab.duel.you.feet.x, window.lab.duel.you.feet.z] }));
-  check('A opens the menu in the duel: it offers a way out, and the duel goes on for both', (await menuOf(A)) === 'Resume | Controls | Settings | Leave the duel' && t1.phase === 'playing' && t1.now - t0.now > 500 && (await tell(B2)).net === 'playing', `${await menuOf(A)}; ${Math.round(t1.now - t0.now)} ms of the game went by on A`);
+  check('A opens the menu in the duel: it offers a way out, and the duel goes on for both', (await menuOf(A)) === 'resume | controls | settings | leave' && t1.phase === 'playing' && t1.now - t0.now > 500 && (await tell(B2)).net === 'playing', `${await menuOf(A)}; ${Math.round(t1.now - t0.now)} ms of the game went by on A`);
   // (what A types with the menu up is the menu's: no explosion is set, no wall raised, and he does not walk)
   for (const code of ['KeyQ', 'KeyF', 'ShiftLeft']) await key(A, code);
   await sleep(400);

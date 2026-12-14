@@ -26,7 +26,7 @@ try {
   const hold = (name, down = true) => p.evaluate(([i, down]) => { const x = window.pretend.buttons[i]; x.pressed = down; x.touched = down; x.value = down ? 1 : 0; }, [B[name], down]);
   const press = async (name, ms = 90) => { await hold(name, true); await p.waitForTimeout(ms); await hold(name, false); await p.waitForTimeout(90); };
   const stick = (axes) => p.evaluate((axes) => { window.pretend.axes = axes; }, axes);
-  const menu = () => p.evaluate(() => { const l = document.querySelector('#lobby'); return l.hidden || l.classList.contains('gone') ? null : { at: document.querySelector('#lobby button.at')?.textContent ?? '', all: [...document.querySelectorAll('#lobby button')].map((x) => x.textContent), page: document.querySelector('#lobby .page').textContent, foot: document.querySelector('#lobby .foot').innerHTML }; });
+  const menu = () => p.evaluate(() => { const l = document.querySelector('#lobby'), active = l.querySelector('button.at'); return l.hidden || l.classList.contains('gone') ? null : { at: active?.dataset.do ?? '', value: active?.querySelector('small')?.textContent ?? '', all: [...l.querySelectorAll('button[data-do]')].map((x) => x.dataset.do), page: window.lab.menu.page, foot: l.querySelector('.foot').innerHTML }; });
   const you = () => p.evaluate(() => { const D = window.lab.duel, y = D.you; return { hold: y.hold, ward: y.ward, gather: y.gather, frost: y.frost, dash: y.dash, bolt: y.wait.bolt, walls: D.walls.list.filter((w) => w.on).length, grounded: window.lab.walker.grounded, at: [y.feet.x, y.feet.z], phase: D.game.phase, third: window.lab.third, heard: D.game.heard.join(',') }; });
   const shot = async (name) => { if (stills) await p.screenshot({ path: `shots/pad-${name}.jpg`, quality: 90 }); };
   await p.goto('http://127.0.0.1:5550/?asleep&nomusic');
@@ -47,20 +47,20 @@ try {
   for (let i = 0; i < 12; i++) { await p.waitForTimeout(100); seen.add((await menu()).at); }
   await stick([0, 0, 0, 0]); await p.waitForTimeout(150);
   check(seen.size >= 4, `the left stick held down goes on stepping (${seen.size} choices passed in 1.2 s)`);
-  for (let i = 0; i < 9 && (await menu()).at !== 'Controls'; i++) await press('up');
+  for (let i = 0; i < 9 && (await menu()).at !== 'controls'; i++) await press('up');
   m = await menu();
-  check(m.at === 'Controls', `and the d-pad goes up to Controls (${m.at})`);
+  check(m.at === 'controls', `and the d-pad goes up to Controls (${m.at})`);
   await press('south'); await p.waitForTimeout(500);
   m = await menu();
   const text = await p.evaluate(() => document.querySelector('#lobby .keys')?.innerHTML ?? '');
-  check(m.page === 'Controls' && text.includes('pb') && text.includes('Lightning') && !text.includes('W A S D'), 'the bottom button chooses; the Controls page is the pad\'s');
+  check(m.page === 'controls' && text.includes('pb') && text.includes('闪电') && !text.includes('W A S D'), 'the bottom button chooses; the Controls page is the pad\'s');
   await shot('2-controls');
   await press('east'); await p.waitForTimeout(400);
   m = await menu();
-  check(m.page === '' && m.all.includes('Practise'), 'the right button goes back');
+  check(m.page === 'main' && m.all.includes('practise'), 'the right button goes back');
 
   // --- into a duel ---
-  for (let i = 0; i < 9 && (await menu()).at !== 'Practise'; i++) await press('up');
+  for (let i = 0; i < 9 && (await menu()).at !== 'practise'; i++) await press('up');
   await hold('south', true); await p.waitForTimeout(900);
   let y = await you();
   check((await menu()) === null && y.grounded, 'the bottom button begins a duel, and held from the menu it is not a jump');
@@ -112,7 +112,7 @@ try {
   // --- stopped, and out ---
   await press('start'); await p.waitForTimeout(500);
   m = await menu();
-  check(m?.all.join(' | ') === 'Resume | Controls | Settings | Leave to the title' && m.foot.includes('pb'), `Start stops the game: ${m?.all.join(' | ')}`);
+  check(m?.all.join(' | ') === 'resume | controls | settings | leave' && m.foot.includes('pb'), `Start stops the game: ${m?.all.join(' | ')}`);
   await shot('4-paused');
   const t0 = await p.evaluate(() => window.lab.air.uniforms.uNow.value);
   await p.waitForTimeout(400);
@@ -135,14 +135,14 @@ try {
   await press('down'); await press('down'); await press('down');
   await press('south'); await p.waitForTimeout(1200);
   m = await menu();
-  check(m?.all.includes('Practise') && (await p.evaluate(() => document.body.classList.contains('titled'))), 'Leave to the title, chosen by the pad, is the title');
+  check(m?.all.includes('practise') && (await p.evaluate(() => document.body.classList.contains('titled'))), 'Leave to the title, chosen by the pad, is the title');
   // (shown as a PlayStation pad whatever it calls itself)
-  for (let i = 0; i < 9 && (await menu()).at !== 'Settings'; i++) await press('down');
+  for (let i = 0; i < 9 && (await menu()).at !== 'settings'; i++) await press('down');
   await press('south'); await p.waitForTimeout(300);
-  for (let i = 0; i < 9 && !(await menu()).at.startsWith('Controller shown as'); i++) await press('down');
+  for (let i = 0; i < 9 && (await menu()).at !== 'padkind'; i++) await press('down');
   await press('south'); await p.waitForTimeout(300);
   m = await menu();
-  check(m.at === 'Controller shown asPlayStation' && m.foot.includes('<svg'), `Settings can say how a pad is shown (${m.at})`);
+  check(m.at === 'padkind' && m.value === 'PlayStation' && m.foot.includes('<svg'), `Settings can say how a pad is shown (${m.at}: ${m.value})`);
   console.log(bad ? `${bad} FAILED` : 'all pass');
 } finally { await b.close(); }
 process.exit(bad ? 1 : 0);

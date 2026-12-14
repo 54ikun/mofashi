@@ -21,7 +21,7 @@
 export function createMenu({ root, name, under = '', pages, act, hear = () => {} }) {
   let page = null, at = 0, lines = [], esc = 'back', drawn = '', had = [], drag = -1, own = null;
   const kept = {};
-  root.innerHTML = `<div class="col"><h1>${name}</h1><div class="under">${under}</div><div class="page"></div><div class="body"></div></div><div class="foot">Arrows move &middot; Enter chooses &middot; Esc goes back</div>`;
+  root.innerHTML = `<div class="col"><h1>${name}</h1><div class="under">${under}</div><div class="page"></div><div class="body"></div></div><div class="foot">方向键移动 · Enter 确认 · Esc 返回</div>`;
   const el = { page: root.querySelector('.page'), body: root.querySelector('.body'), foot: root.querySelector('.foot') };
   const can = (i) => lines[i] && !lines[i].off && !lines[i].soon;
   const pc = (v) => `${(Math.min(1, Math.max(0, v)) * 100).toFixed(2)}%`;
@@ -82,7 +82,7 @@ export function createMenu({ root, name, under = '', pages, act, hear = () => {}
     get page() { return page; },
     get shown() { return page !== null; },
     /** Shows a page (its choice is where it was left). */
-    show(to) { clearTimeout(hiding); drag = -1; const fresh = page === null; page = to; root.hidden = false; if (fresh) { void root.offsetWidth; } root.classList.remove('gone'); draw(); },
+    show(to) { clearTimeout(hiding); drag = -1; const fresh = page === null; page = to; root.dataset.page = to; root.scrollTop = 0; root.hidden = false; if (fresh) { void root.offsetWidth; } root.classList.remove('gone'); draw(); },
     /** What is written at its foot: how it is moved and chosen in, by what is in hand. */
     foot(html) { el.foot.innerHTML = html; },
     /** Draws the page again: what it says has changed. */

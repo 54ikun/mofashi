@@ -1,12 +1,13 @@
 <!doctype html>
-<html lang="en">
+<html lang="zh-CN">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Small Magic</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>小小魔法 · Small Magic</title>
     <link rel="icon" href="data:," />
     <link rel="preload" as="image" href="ui/loading.webp">
     <style>
+      :root { --ui-serif: 'Palatino Linotype', 'Book Antiqua', Palatino, Georgia, 'Songti SC', 'Noto Serif CJK SC', SimSun, serif; }
       html, body { margin: 0; height: 100%; background: #0d0919; overflow: hidden; }
       #view, #view canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
 
@@ -17,7 +18,7 @@
          being done. What moves here moves by transform and opacity alone, so it goes on moving smoothly while the
          page is busy building the world. */
       #title { position: fixed; inset: 0; z-index: 6; overflow: hidden; background: #150f29; color: #f1d9a4;
-        font-family: 'Palatino Linotype', 'Book Antiqua', Palatino, Georgia, serif; animation: arrive 1.2s ease both; transition: opacity 1.1s ease; }
+        font-family: var(--ui-serif); animation: arrive 1.2s ease both; transition: opacity 1.1s ease; }
       #title.gone { opacity: 0; pointer-events: none; }
       #art { position: absolute; inset: 0; background: url(ui/loading.webp) center / cover no-repeat; }
       #shade { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(10, 7, 22, 0.8) 0, rgba(10, 7, 22, 0.52) 24%, rgba(10, 7, 22, 0.1) 46%, rgba(10, 7, 22, 0) 60%), linear-gradient(0deg, rgba(10, 7, 22, 0.55), rgba(10, 7, 22, 0) 30%), linear-gradient(180deg, rgba(10, 7, 22, 0.3), rgba(10, 7, 22, 0) 20%); }
@@ -26,8 +27,8 @@
       #motes i:nth-child(3n) { background: #ffd9f0; box-shadow: 0 0 1.1vh 0.35vh rgba(255, 150, 215, 0.6); }
       @keyframes mote { 0% { transform: translate(0, 0) scale(0.6); opacity: 0; } 12% { opacity: var(--o, 0.8); } 50% { transform: translate(var(--x, 2vh), -9vh) scale(1); } 88% { opacity: var(--o, 0.8); } 100% { transform: translate(calc(var(--x, 2vh) * -0.6), -19vh) scale(0.7); opacity: 0; } }
       #front { position: absolute; left: 9vh; top: 13vh; width: min(78vh, 84vw); }
-      /* the name: its own lettering, flat and of one colour (ui/logo.webp is only its shape) */
-      .logo { display: block; width: min(70vh, 78vw); aspect-ratio: 1500 / 171; background: #f4dca6; -webkit-mask: url(ui/logo.webp) center / contain no-repeat; mask: url(ui/logo.webp) center / contain no-repeat; filter: drop-shadow(0 0.3vh 1.6vh rgba(10, 7, 22, 0.7)); }
+      /* The original painted title lettering, tinted the game's gold. */
+      .logo { display: block; width: min(70vh, 78vw); aspect-ratio: 1500 / 171; background: #f4dca6; -webkit-mask: url('/ui/logo.webp') center / contain no-repeat; mask: url('/ui/logo.webp') center / contain no-repeat; filter: drop-shadow(0 0.3vh 1.6vh rgba(10, 7, 22, 0.7)); }
       /* the seven spells, lit one after another as the loading goes */
       #sigil { display: flex; gap: 1.5vh; margin: 6.4vh 0 0 0.4vh; --p: 0.02; }
       #sigil img { width: 5.4vh; height: 5.4vh; opacity: calc(0.2 + 0.8 * clamp(0, (var(--p) - var(--from, 0)) / 0.07, 1)); transform: scale(calc(0.86 + 0.14 * clamp(0, (var(--p) - var(--from, 0)) / 0.07, 1))); transition: opacity 0.8s ease, transform 0.8s cubic-bezier(0.2, 0.7, 0.2, 1.4); filter: drop-shadow(0 0.3vh 0.8vh rgba(10, 7, 22, 0.7)); }
@@ -38,7 +39,7 @@
       #note { position: absolute; left: 9.7vh; bottom: 4.4vh; font-size: 1.4vh; letter-spacing: 0.2em; text-transform: uppercase; opacity: 0.6; }
       /* The title: the meadow itself, alive, and over its left side the game's name and one line of choices (menu.js).
          A small light marks the choice. On every page but the first the meadow is put out of focus behind it. */
-      #lobby { position: fixed; inset: 0; z-index: 5; color: #f6ead0; font-family: 'Palatino Linotype', 'Book Antiqua', Palatino, Georgia, serif; transition: opacity 0.7s ease; }
+      #lobby { position: fixed; inset: 0; z-index: 5; color: #f6ead0; font-family: var(--ui-serif); transition: opacity 0.7s ease; }
       #lobby[hidden] { display: none; }
       #lobby.gone { opacity: 0; pointer-events: none; }
       #lobby::before { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(90deg, rgba(10, 7, 22, 0.86) 0, rgba(10, 7, 22, 0.66) 22%, rgba(10, 7, 22, 0.22) 42%, rgba(10, 7, 22, 0) 58%), linear-gradient(0deg, rgba(10, 7, 22, 0.5), rgba(10, 7, 22, 0) 32%), linear-gradient(180deg, rgba(10, 7, 22, 0.35), rgba(10, 7, 22, 0) 22%); }
@@ -320,6 +321,7 @@
       #hint.off { display: none; }
       .shot #spells, .shot #aim, .shot #hint { display: none; }
     </style>
+    <link rel="stylesheet" href="/src/touch.css" />
   </head>
   <body>
     <div id="view"></div>
@@ -328,9 +330,10 @@
       <div id="shade"></div>
       <div id="motes"></div>
       <div id="front">
-        <span class="logo" role="img" aria-label="Small Magic"></span>
+        <span class="logo" role="img" aria-label="小小魔法"></span>
         <div id="sigil"></div>
-        <div id="said"><span id="loading">Waking the meadow</span><span id="begin" hidden>Click to begin</span></div>
+        <div id="said"><span id="loading">草甸正在苏醒</span><span id="begin" hidden>点击开始</span></div>
+        <p class="touch-start-hint">左侧摇杆移动 · 滑动画面转向 · 点按法术图标切换</p>
       </div>
       <div id="note" hidden></div>
     </div>
@@ -346,19 +349,44 @@
         for (let i = 0; i < 22; i++) { const m = document.createElement('i'); m.style.cssText = `left:${(38 + 50 * rnd()).toFixed(1)}%;top:${(34 + 46 * rnd()).toFixed(1)}%;--d:${(8 + 9 * rnd()).toFixed(1)}s;--w:${(-17 * rnd()).toFixed(1)}s;--x:${(-3 + 6 * rnd()).toFixed(1)}vh;--o:${(0.45 + 0.5 * rnd()).toFixed(2)}`; motes.appendChild(m); }
       })();
     </script>
-    <div id="pause" class="sheet" hidden><div><h1>Paused</h1><p id="resume">Click to carry on</p><p><em>M: sound on or off &middot; H: the controls</em></p></div></div>
+    <div id="pause" class="sheet" hidden><div><h1>已暂停</h1><p id="resume">点击继续</p><p><em>M 切换声音 &middot; H 显示或隐藏操作提示</em></p></div></div>
     <div id="aim"></div>
     <div id="spells"></div>
     <div id="book" hidden></div>
-    <div id="reset-tip" hidden><span class="k"></span><span class="w">Reset</span></div>
-    <div id="book-tip" hidden><span class="k"></span><span class="w">Spellbook</span></div>
+    <div id="reset-tip" hidden><span class="k"></span><span class="w">重置</span></div>
+    <div id="book-tip" hidden><span class="k"></span><span class="w">魔法书</span></div>
     <div id="grade-note" hidden></div>
     <div id="fps" hidden></div>
-    <div id="grab" hidden>Click to play</div>
-    <div id="seek" hidden>Looking for a rival</div>
-    <div id="cut-tip" hidden>Drag to cut</div>
+    <div id="grab" hidden>点击继续游玩</div>
+    <div id="seek" hidden>正在寻找对手</div>
+    <div id="cut-tip" hidden>拖动画出斩击</div>
     <div id="dive-tip" hidden></div>
-    <div id="hint">WASD move &middot; Shift dashes, hold to sprint &middot; Space jump &middot; Left button casts, hold for more<br>1 to 9 or the wheel changes spell &middot; Tab opens the book of spells &middot; V changes the view &middot; P pauses &middot; H hides this</div>
+    <div id="hint">WASD 移动 &middot; Shift 冲刺，长按疾跑 &middot; 空格跳跃 &middot; 鼠标左键施法，长按蓄力<br>数字键或滚轮切换法术 &middot; Tab 打开魔法书 &middot; V 切换视角 &middot; P 暂停 &middot; H 隐藏提示</div>
+    <div id="touch-controls" role="group" aria-label="触屏操作" hidden>
+      <div data-touch="look" aria-hidden="true"></div>
+      <div data-touch="move" role="group" aria-label="移动摇杆"><span data-stick aria-hidden="true"></span></div>
+      <div class="touch-tools">
+        <button type="button" data-touch="reset" aria-label="重置场景" hidden>重置</button>
+        <button type="button" data-touch="view" aria-label="切换视角">视角</button>
+        <button type="button" data-touch="book" aria-label="打开魔法书">魔法书</button>
+        <button type="button" data-touch="pause">暂停</button>
+      </div>
+      <div data-touch-picks role="group" aria-label="选择神龛速度">
+        <button type="button" data-touch="slow">慢速</button>
+        <button type="button" data-touch="fast">快速</button>
+      </div>
+      <div class="touch-actions">
+        <button type="button" data-touch="jump">跳跃</button>
+        <button type="button" data-touch="dash" aria-label="冲刺，长按疾跑"><span>冲刺</span></button>
+        <button type="button" data-touch="cast" aria-label="施法，可长按蓄力"><span class="cast-art"></span><span class="cast-fallback">施法</span></button>
+        <button type="button" data-touch="down">下降</button>
+        <button type="button" data-touch="cancel" aria-label="取消施法">取消</button>
+        <button type="button" data-touch="ward" class="only-duel" aria-label="护盾"><span>护盾</span></button>
+        <button type="button" data-touch="frost" class="only-duel" aria-label="长按释放冰霜"><span>冰霜</span></button>
+        <button type="button" data-touch="wall" class="only-duel" aria-label="升起石墙"><span>石墙</span></button>
+        <button type="button" data-touch="blast" class="only-duel" aria-label="引爆"><span>引爆</span></button>
+      </div>
+    </div>
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>

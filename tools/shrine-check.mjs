@@ -38,7 +38,7 @@ try {
   check(s.hand === 'domain' && whole(s) && s.bar === '12 11 4 5 6 7 8 9 10', 'as the staff is made, the Shrine is on the first key and in hand (Fire is in the book), and nothing of it is there', JSON.stringify({ hand: s.hand, bar: s.bar, phase: s.phase }));
   await p.evaluate(() => { window.lab.teleport(-22, 35, -22, 17); });
   await p.mouse.down(); s = await until(p, (x) => x.phase === 'choose', 2000);
-  check(Boolean(s) && /Slow/.test(s?.tip ?? '') && /Fast/.test(s?.tip ?? ''), 'held: it waits to be told which, and says how', s?.tip);
+  check(Boolean(s) && /1\s*慢速/.test(s?.tip ?? '') && /2\s*快速/.test(s?.tip ?? ''), 'held: it waits to be told which, and says how', s?.tip);
   await p.mouse.up(); await p.waitForTimeout(500); s = await state(p);
   check(whole(s), 'let go untold: it comes to nothing', s.phase);
   await p.mouse.down(); await until(p, (x) => x.phase === 'choose', 2000);
@@ -81,7 +81,7 @@ try {
   await tap(p, 'left'); await p.waitForTimeout(300);
   await p.evaluate(() => { window.lab.teleport(-22, 35, -22, 17); });
   await hold(p, 'r2'); s = await until(p, (x) => x.phase === 'choose', 3000);
-  check(Boolean(s) && /Slow/.test(s?.tip ?? '') && /^L1/.test(s?.tip ?? ''), 'a pad: the trigger held, it waits, and says how in the pad\'s own marks', s?.tip);
+  check(Boolean(s) && /慢速/.test(s?.tip ?? '') && /快速/.test(s?.tip ?? '') && /^L1/.test(s?.tip ?? ''), 'a pad: the trigger held, it waits, and says how in the pad\'s own marks', s?.tip);
   await tap(p, 'l1'); s = await until(p, (x) => x.phase === 'live', 4000);
   check(Boolean(s) && s.kind === 'classic' && s.hand === 'domain', 'the left shoulder: the slow one, and the shoulder took up no other spell', JSON.stringify(s && { kind: s.kind, hand: s.hand }));
   await hold(p, 'r2', false); await p.evaluate(() => window.lab.spells.reset()); await p.waitForTimeout(2500);

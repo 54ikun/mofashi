@@ -123,7 +123,7 @@ export function createBossHud({ camera, name, kicker = '', health, you = 100, ca
     /** A blow of his takes so much from you. */
     /** Practice: his blows are shown but take nothing from you. */
     set practice(v) { practice = Boolean(v); }, get practice() { return practice; },
-    hurt(amount, at) { if (me.hp <= 0 || B.hp <= 0) return; amount *= hisIs; if (practice) { me.hurt = 0.6; hud.harm({ who: 'you', amount, kind: 'fire', at, mine: false }); return; } me.hp = Math.max(0, me.hp - amount); me.hurt = 1; hud.harm({ who: 'you', amount, kind: 'fire', at, mine: false }); if (me.hp <= 0) { B.over = 0; said = 'You fell'; } },
+    hurt(amount, at) { if (me.hp <= 0 || B.hp <= 0) return; amount *= hisIs; if (practice) { me.hurt = 0.6; hud.harm({ who: 'you', amount, kind: 'fire', at, mine: false }); return; } me.hp = Math.max(0, me.hp - amount); me.hurt = 1; hud.harm({ who: 'you', amount, kind: 'fire', at, mine: false }); if (me.hp <= 0) { B.over = 0; said = '你倒下了'; } },
     /** Fallen: how the fight is had again (what is written under what is said; nothing, it goes). And how dark it all is (0 to 1). */
     set again(html) { if (html === againIs) return; againIs = html; if (html) again.innerHTML = html; again.classList.toggle('on', Boolean(html)); },
     /** He is ended: how long it took, written where it was said (nothing, it goes). */
@@ -136,7 +136,7 @@ export function createBossHud({ camera, name, kicker = '', health, you = 100, ca
     update(dt) {
       if (carried().map((b) => b.k).join() !== built) build();
       // (he is ended: a while, and then it can all be had again: there is no more to the fight yet)
-      if (B.over >= 0) { B.over += dt; if (B.hp <= 0) { said = B.over > SAID[0] && B.over < SAID[1] ? 'The sun has set' : ''; if (B.over > SAID[1]) his.classList.remove('on'); } }
+      if (B.over >= 0) { B.over += dt; if (B.hp <= 0) { said = B.over > SAID[0] && B.over < SAID[1] ? '烈日已落' : ''; if (B.over > SAID[1]) his.classList.remove('on'); } }
       B.hold -= dt; B.since += dt;
       if (B.hold <= 0) B.shown = Math.max(B.hp, B.shown - Math.max(health * 0.12, (B.shown - B.hp) * 5) * dt);
       B.flash = Math.max(0, B.flash - dt * 5);

@@ -63,12 +63,12 @@ const CSS = `
  */
 export function createBossSelect({ root, bosses, fight, back, hear = () => {}, levels = [], level = null }) {
   const el = document.createElement('div'); el.id = 'bosses';
-  el.innerHTML = `<style>${CSS}</style><div class="head">Boss fights</div><div class="row">${bosses.map((b, i) => `
+  el.innerHTML = `<style>${CSS}</style><button type="button" class="touch-boss-back">返回</button><div class="head">首领挑战</div><div class="row">${bosses.map((b, i) => `
     <button class="card${b.sealed ? ' sealed' : ''}" data-i="${i}" style="--art:url(${b.art})"><span class="tilt">
       <img class="art" src="${b.art}" alt="" draggable="false">
       ${b.sealed ? '<span class="q">?</span>' : '<canvas class="hot"></canvas><span class="sun"></span><canvas class="embers"></canvas>'}
       <span class="shine"></span>${b.sealed ? '' : '<span class="best"></span>'}
-      <span class="plate" style="top:${(100 * (b.plate ?? 0.87)).toFixed(1)}%"><b>${b.sealed ? '' : b.name}</b>${b.sealed ? '<small>Coming soon</small>' : ''}</span>
+      <span class="plate" style="top:${(100 * (b.plate ?? 0.87)).toFixed(1)}%"><b>${b.sealed ? '' : b.name}</b>${b.sealed ? '<small>敬请期待</small>' : ''}</span>
     </span></button>`).join('')}</div><div class="levels">${levels.map(([id, name]) => `<button class="lv" data-l="${id}">${name}</button>`).join('')}</div><div class="flare"></div>`;
   root.appendChild(el);
   const lvs = [...el.querySelectorAll('.lv')];
@@ -100,7 +100,7 @@ export function createBossSelect({ root, bosses, fight, back, hear = () => {}, l
   }
 
   // (the best time each was beaten in, kept by the game: read whenever the page is shown)
-  const bests = () => { for (const c of cards) { if (!c.best) continue; let t = NaN; try { t = Number(localStorage.getItem(typeof c.b.best === 'function' ? c.b.best(levels[lv]?.[0]) : c.b.best) ?? NaN); } catch { /* nothing kept */ } c.best.textContent = t > 0 ? `Best ${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}` : ''; } };
+  const bests = () => { for (const c of cards) { if (!c.best) continue; let t = NaN; try { t = Number(localStorage.getItem(typeof c.b.best === 'function' ? c.b.best(levels[lv]?.[0]) : c.b.best) ?? NaN); } catch { /* nothing kept */ } c.best.textContent = t > 0 ? `最佳用时 ${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}` : ''; } };
   const mark = () => { for (const [i, c] of cards.entries()) c.card.classList.toggle('at', i === at); };
   const markLv = () => { for (const [i, b] of lvs.entries()) b.classList.toggle('at', i === lv); };
   const goLv = (to) => { to = clamp(to, 0, lvs.length - 1); if (to === lv || going) return; lv = to; markLv(); bests(); hear('move'); };
@@ -117,6 +117,8 @@ export function createBossSelect({ root, bosses, fight, back, hear = () => {}, l
     const i = Number(card.dataset.i), c = cards[i]; if (i !== at) go(i);
     const r = card.getBoundingClientRect(); c.tx = clamp(((e.clientX - r.left) / r.width - 0.5) * 2, -1, 1); c.ty = clamp(((e.clientY - r.top) / r.height - 0.5) * 2, -1, 1);
   });
+  const goBack = () => { if (!going) { hear('back'); back(); } };
+  el.querySelector('.touch-boss-back').addEventListener('click', (e) => { e.stopPropagation(); goBack(); });
   el.addEventListener('pointerleave', () => { for (const c of cards) { c.tx = 0; c.ty = 0; } });
   el.addEventListener('click', (e) => { const b = e.target.closest?.('.lv'); if (b) { e.stopPropagation(); goLv(lvs.indexOf(b)); return; } const card = e.target.closest?.('.card'); if (card) { e.stopPropagation(); choose(Number(card.dataset.i)); } });
 
@@ -156,7 +158,7 @@ export function createBossSelect({ root, bosses, fight, back, hear = () => {}, l
       if (c === 'ArrowLeft' || c === 'KeyA') go(at - 1);
       else if (c === 'ArrowRight' || c === 'KeyD') go(at + 1);
       else if (c === 'Enter' || c === 'NumpadEnter' || c === 'Space') { if (!e.repeat) choose(); }
-      else if (c === 'Escape' || c === 'Backspace') { if (!e.repeat && !going) { hear('back'); back(); } }
+      else if (c === 'Escape' || c === 'Backspace') { if (!e.repeat) goBack(); }
       else if (c === 'ArrowUp' || c === 'KeyW') goLv(lv + 1);
       else if (c === 'ArrowDown' || c === 'KeyS') goLv(lv - 1);
       else return false;

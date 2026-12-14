@@ -2,7 +2,7 @@
 //   move: {x, y} (x right, y forward, length 0..1), walk, sprint, strafe (held),
 //   jump (pressed this frame), look: {x, y} (radians this frame), zoom (wheel steps this frame)
 export class Input {
-  constructor(el, { pads = true } = {}) {
+  constructor(el, { pads = true, desktop = true } = {}) {
     this.el = el;
     this.pads = pads; // off in headless checks: this PC's real gamepad shows up in headless browsers too
     this.keys = new Set();
@@ -14,8 +14,9 @@ export class Input {
     this.hush = false;   // buttons held from before (a menu was up) do nothing until all are let go
     this.sensitivity = 0.0022;
     this.override = null; // scripted input for captures
-    this.lockable = true;
+    this.lockable = desktop;
     this.airborne = false; // told by the page each frame: in the air, a pad's left stick pressed in is the drop, not the sprint
+    if (!desktop) return; // the touch overlay provides the only player inputs
     const typing = () => document.activeElement?.tagName === 'INPUT';
     const down = (e) => {
       if (typing()) return;

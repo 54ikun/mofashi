@@ -77,7 +77,7 @@ export function createFight({ titan, moves, trial, walker, hud, fx, world, fire 
   // ---- the panel: his blow and its speed, under the walk's ----
   const part = document.createElement('div');
   part.style.cssText = 'display:flex;flex-direction:column;gap:1.1vh;padding-top:1vh;border-top:1px solid rgba(241,217,164,.25)';
-  part.innerHTML = '<div class="ways"></div><div class="row"><span>Blow</span><input type="range"><b></b></div><div class="keys">U I the blow&#39;s speed</div>';
+  part.innerHTML = '<div class="ways"></div><div class="row"><span>攻击</span><input type="range"><b></b></div><div class="keys">U / I：调整攻击速度</div>';
   trial.box.insertBefore(part, trial.box.querySelector('.reset'));
   const waysEl = part.querySelector('.ways'), slider = part.querySelector('input'), shown = part.querySelector('b');
   Object.assign(slider, { min: RATE.least, max: RATE.most, step: RATE.step });

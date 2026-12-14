@@ -167,7 +167,7 @@ export function createDoom({ air, world, fx, ruin, rival = null, own = null, hea
       mine.on = false; mine.gone = false; mine.t = 0; mine.turn = 0; mine.roll = 0; his.on = false; his.gone = false; his.t = 0; his.turn = 0; his.roll = 0;
       if (his.there) { his.p.copy(rival.body.position); his.yaw = Math.atan2(P0.x - his.p.x, P0.z - his.p.z); home.copy(rival.body.position); }
       drop.his = false; drop.t = 0; drop.landed = false; drop.mine = false; drop.cried = false; iris = 0; cried = false; soared = false;
-      lines.me.text = 'Doom.'; lines.rival.text = '';
+      lines.me.text = '末日。'; lines.rival.text = '';
       view.eye.copy(P0).addScaledVector(f, -4.4).addScaledVector(L, 2.1).setY(P0.y + 1.75); view.target.copy(P0).addScaledVector(f, 9).addScaledVector(L, 1.6).setY(P0.y + 1.35);
       shot = 0; shotWas = 0; snap = false; tweak = 0; hisStruck = 0; flinchIn = 0; atHole = false; hisYaw = rival ? rival.body.rotation.y : 0;
       fired = false; froze = false; frostFor = 0; hisPour = false; bolt.on = false; hisColour = '#58d8ff';
@@ -195,7 +195,7 @@ export function createDoom({ air, world, fx, ruin, rival = null, own = null, hea
         if (rival.held?.heart) rival.held.heart(gem); else gem.copy(his.p).setY(his.p.y + 1.8);
         if (!fired && t >= FIRE_AT) {
           // "Fireball!": a small one, thrown with a flourish, that falls short and goes out
-          fired = true; hisKick = 1; hisColour = '#ff7a1c'; shout('Fireball!', 1, 0.95);
+          fired = true; hisKick = 1; hisColour = '#ff7a1c'; shout('火球！', 1, 0.95);
           bolt.on = true; bolt.t = 0; bolt.p.copy(gem); bolt.v.set((-f.x * 0.45 + L.x * 0.9) * 8.5, 2.6, (-f.z * 0.45 + L.z * 0.9) * 8.5);
           say('doomFireball', { x: gem.x, y: gem.y, z: gem.z });
         }
@@ -210,7 +210,7 @@ export function createDoom({ air, world, fx, ruin, rival = null, own = null, hea
         }
         if (!froze && t >= FREEZE_AT) {
           // "Freeze!": the staff held out, and a quick breath of frost from its head
-          froze = true; frostFor = 0.55; hisPour = true; hisColour = '#9fe6ff'; shout('Freeze!', 1, 0.95);
+          froze = true; frostFor = 0.55; hisPour = true; hisColour = '#9fe6ff'; shout('冻结！', 1, 0.95);
           say('doomFreeze', { x: gem.x, y: gem.y, z: gem.z });
         }
         if (frostFor > 0) {
@@ -263,7 +263,7 @@ export function createDoom({ air, world, fx, ruin, rival = null, own = null, hea
           look.glint = sstep(14, 45, far) * (0.75 + 0.13 * Math.sin(clock * 10)) * (1 + 1.4 * sstep(ASK - 0.28, ASK, t));
           light.power = 2.6 * pop * (1 - sstep(6, 34, M.distanceTo(who.feet)));
           // the other wizard: once, quietly; again, not quietly; and once more, looking up at it
-          if (his.there) { if (t >= 0.35) speak(1, 'Doom?', 0, 0.9); if (t >= 1.4) speak(2, 'Doom?! DOOM?!', 1, 2.35); if (t >= 3.9) speak(3, 'Did you just say... doom?', 0, 2.5); }
+          if (his.there) { if (t >= 0.35) speak(1, '末日？', 0, 0.9); if (t >= 1.4) speak(2, '末日？！末日？！', 1, 2.35); if (t >= 3.9) speak(3, '你刚才说……末日？', 0, 2.5); }
           // (and round it, up there, the sky begins to redden)
           sky = 0.22 * sstep(RISE1 - 0.5, ASK, t); lit = 0.3 * sstep(RISE1 - 0.3, ASK, t);
           // (and the view opens a little, to hold it and them)
@@ -307,10 +307,10 @@ export function createDoom({ air, world, fx, ruin, rival = null, own = null, hea
           if (his.there && !his.gone && !cried && to >= 0.4) { cried = true; say('doomCry', { x: his.p.x, y: his.p.y, z: his.p.z }); hisKick = 1.3; }
           if (his.there && !his.gone && !soared && his.on && his.t > his.slide) { soared = true; say('doomSoar', { x: his.p.x, y: his.p.y, z: his.p.z }); }
           if (his.there && !his.gone) {
-            if (his.on && spoke < 5) { speak(5, 'WHAT DO YOU MEAN, DOOM?!', 2, 9); lines.rival.punch = 1; hisKick = 1.2; }
+            if (his.on && spoke < 5) { speak(5, '你说的「末日」是什么意思？！', 2, 9); lines.rival.punch = 1; hisKick = 1.2; }
             else if (!his.on && yells < SHOUTS.length && to >= SHOUTS[yells]) {
               const m = yells / SHOUTS.length; yells++;
-              lines.rival.text = ['DOOM?!', 'DOOM?!', 'DOOM?!?!', 'DOOM!!'][yells - 1] ?? 'DOOM?!'; lines.rival.loud = yells > 2 ? 2 : 1; since = clock - 0.1; until = clock + 0.85; lines.rival.punch = 1; hisKick = 0.9 + 0.4 * m;
+              lines.rival.text = ['末日？！', '末日？！', '末日？！？！', '末日！！'][yells - 1] ?? '末日？！'; lines.rival.loud = yells > 2 ? 2 : 1; since = clock - 0.1; until = clock + 0.85; lines.rival.punch = 1; hisKick = 0.9 + 0.4 * m;
               say('doomYell', { m: 0.6 * m, rate: 1 + 0.12 * m, x: his.p.x, y: his.p.y, z: his.p.z });
             }
           } else if (his.gone && until > clock + 0.12) until = clock + 0.12;
